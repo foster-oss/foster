@@ -63,9 +63,27 @@ describe("lockfile installs (npm ci and friends)", () => {
       },
     });
     expect(seen.sort()).toEqual(["crossenv@0.0.2-security", "lodash@4.17.21"]);
-    // npm's empty placeholder installs nothing: a note that names it, not a block (yarnpkg/berry pins fs@0.0.1-security)
-    expect(r.decision).toBe("allow");
-    expect(r.message).toMatch(/empty placeholder for a removed malicious package: crossenv/);
+    // npm replaced it with an empty placeholder, but the name imitates cross-env: blocked like "npm i crossenv"
+    expect(r.decision).toBe("deny");
+    expect(r.message).toMatch(/malicious look-alike that npm removed: crossenv \(GHSA-c2m4-w5hm-vqjw; did you mean cross-env\?\)/);
+    // known malware: no "is this a false alarm?" and no second line calling it only a look-alike
+    expect(r.message).not.toContain("false alarm");
+    expect(r.message).not.toContain("pins look-alike names");
+  });
+
+  it("notes a placeholder that is no look-alike, also when something else is flagged", async () => {
+    const placeholder = (name: string) => async (deps: { name: string; version: string }[]) => [
+      { dependency: deps.find((d) => d.name === name)!, report: { id: "GHSA-x", url: "", title: "placeholder", wholePackage: false } },
+    ];
+    // yarnpkg/berry pins fs@0.0.1-security: it installs nothing
+    const alone = await guardCommand("npm ci", healthy, async () => true, { ...quiet, cwd: lockDir({ fs: "0.0.1-security" }), lockfileMalware: placeholder("fs") as never });
+    expect(alone.decision).toBe("allow");
+    expect(alone.message).toMatch(/empty placeholder for a removed malicious package: fs/);
+    const dir = lockDir({ fs: "0.0.1-security", "zz-nowhere-lodas": "1.0.0", lodas: "1.0.0" });
+    const gone = async (ecosystem: Ecosystem, name: string, version?: string) => (name === "lodas" ? { ecosystem, name, version, record: null, findings: [], notFound: true } : healthy(ecosystem, name, version));
+    const both = await guardCommand("npm ci", gone, async () => false, { ...quiet, cwd: dir, lockfileMalware: placeholder("fs") as never });
+    expect(both.decision).toBe("deny");
+    expect(both.message).toMatch(/empty placeholder for a removed malicious package: fs/);
   });
 
   it("denies a lockfile that pins a real malicious release", async () => {

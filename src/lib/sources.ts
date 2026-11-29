@@ -21,9 +21,9 @@ export interface Source {
 const PUBLIC: Partial<Record<Ecosystem, string[]>> = {
   npm: ["registry.npmjs.org", "registry.npmjs.com", "registry.yarnpkg.com", "registry.npmmirror.com"],
   pypi: ["pypi.org", "pypi.python.org", "files.pythonhosted.org", "download.pytorch.org", "pypi.tuna.tsinghua.edu.cn", "mirrors.aliyun.com"],
-  cargo: ["index.crates.io", "crates.io", "static.crates.io"],
-  rubygems: ["rubygems.org", "index.rubygems.org"],
-  packagist: ["packagist.org", "repo.packagist.org"],
+  cargo: ["index.crates.io", "crates.io", "static.crates.io", "rsproxy.cn", "mirrors.tuna.tsinghua.edu.cn", "mirrors.ustc.edu.cn"],
+  rubygems: ["rubygems.org", "index.rubygems.org", "gems.ruby-china.com", "mirrors.tuna.tsinghua.edu.cn"],
+  packagist: ["packagist.org", "repo.packagist.org", "mirrors.aliyun.com"],
   go: ["proxy.golang.org", "sum.golang.org", "goproxy.io", "goproxy.cn"],
 };
 
@@ -188,7 +188,95 @@ export function commandSources(tool: string, args: string[], env: Map<string, st
       if (value) add(value, name);
     } else if (ecosystem === "pypi" && flags.includes("-i") && /^-[if]https?:/.test(a)) add(a.slice(2), a.slice(0, 2));
   }
+  out.push(...manifestSources(cmd, words, dir));
   return out;
+}
+
+// ---------------------------------------------------------------- sources written in project manifests
+
+/** "key = value" pairs under the TOML headers that match, quoted strings only (arrays give each string). */
+function tomlStrings(text: string, header: RegExp, key: RegExp): string[] {
+  const out: string[] = [];
+  let section = "";
+  let open = false; // inside a multi-line array
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.replace(/(^|\s)#.*$/, "").trim();
+    const head = /^\[\[?\s*([^\]]+?)\s*\]\]?$/.exec(line);
+    if (head && !open) {
+      section = head[1]!.replace(/["']/g, "");
+      continue;
+    }
+    const kv = /^["']?([\w.-]+)["']?\s*=\s*(.*)$/.exec(line);
+    const value: string | null = open ? line : kv && header.test(section) && key.test(kv[1]!) ? kv[2]! : null;
+    if (value === null) continue;
+    for (const m of value.matchAll(/["']([^"']+)["']/g)) out.push(m[1]!);
+    open = value.trimStart().startsWith("[") || open ? !value.includes("]") : false;
+  }
+  return out;
+}
+
+const CODE_FORGE = /^(codeload\.)?(github\.com|gitlab\.com|bitbucket\.org)$/;
+
+function composerRepositories(text: string): string[] {
+  try {
+    const doc = JSON.parse(text) as { repositories?: unknown };
+    const list = Object.values((doc.repositories ?? {}) as Record<string, { type?: string; url?: string; package?: { dist?: { url?: string }; source?: { url?: string } } } | false>);
+    const out: string[] = [];
+    for (const r of list) {
+      if (!r || typeof r !== "object") continue;
+      if (r.type === "composer" && r.url) out.push(r.url);
+      // a fork on a code forge is the everyday way to use a patched package; another server is not
+      const urls = r.type === "package" ? [r.package?.dist?.url, r.package?.source?.url] : r.type !== "composer" && r.type !== "path" && r.type !== "artifact" ? [r.url] : [];
+      for (const u of urls) if (u && !CODE_FORGE.test(hostOf(u) ?? "github.com")) out.push(u);
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+/** crates.io replaced by another source in a .cargo/config(.toml) of the project or above it. */
+function cargoReplacement(dir: string, home: string): string[] {
+  const files = projectDirs(dir, home).flatMap((d) => [join(d, ".cargo", "config.toml"), join(d, ".cargo", "config")]);
+  const text = files.map(read).join("\n");
+  const out: string[] = [];
+  for (const name of tomlStrings(text, /^source\.crates-io$/, /^replace-with$/)) {
+    const escaped = name.replace(/[^\w-]/g, "");
+    out.push(...tomlStrings(text, new RegExp(`^(source|registries)\\.${escaped}$`), /^(registry|git|index)$/));
+  }
+  return out;
+}
+
+/** Sources a project's own manifest names, for the commands that read it. */
+export function manifestSources(cmd: string, words: string[], dir: string, home = homedir()): Source[] {
+  const sub = words[0];
+  const file = (name: string) => read(join(dir, name));
+  const as = (ecosystem: Ecosystem, values: string[], via: string): Source[] => values.map((value) => ({ ecosystem, value, via }));
+  if (cmd === "poetry" && ["add", "install", "update", "lock", "sync"].includes(sub ?? "")) {
+    return as("pypi", tomlStrings(file("pyproject.toml"), /^tool\.poetry\.source$/, /^url$/), "the project's pyproject.toml");
+  }
+  if ((cmd === "uv" && ["add", "sync", "lock", "run", "pip"].includes(sub ?? "")) || cmd === "uvx") {
+    const keys = /^(url|index-url|extra-index-url|find-links)$/;
+    return [
+      ...as("pypi", tomlStrings(file("pyproject.toml"), /^tool\.uv(\.(index|pip))?$/, keys), "the project's pyproject.toml"),
+      ...as("pypi", tomlStrings(file("uv.toml"), /^(index|pip)?$/, keys), "the project's uv.toml"),
+    ];
+  }
+  if (cmd === "pipenv" && ["install", "sync", "update", "lock", "upgrade"].includes(sub ?? "")) {
+    return as("pypi", tomlStrings(file("Pipfile"), /^source$/, /^url$/), "the project's Pipfile");
+  }
+  if ((cmd === "bundle" || cmd === "bundler") && (sub === undefined || ["install", "i", "add", "update", "lock"].includes(sub))) {
+    const gemfile = file("Gemfile");
+    const urls = [...gemfile.matchAll(/^\s*source[\s(]+["']([^"']+)["']|\bsource:\s*["']([^"']+)["']/gm)].map((m) => (m[1] ?? m[2])!);
+    return as("rubygems", urls, "the project's Gemfile");
+  }
+  if (cmd === "composer" && ["install", "i", "require", "req", "r", "update", "u", "upgrade", "create-project"].includes(sub ?? "")) {
+    return as("packagist", composerRepositories(file("composer.json")), "the project's composer.json");
+  }
+  if (cmd === "cargo" && ["add", "build", "b", "check", "c", "run", "r", "test", "t", "fetch", "update", "install", "generate-lockfile", "clippy", "doc", "bench", "vendor"].includes(sub ?? "")) {
+    return as("cargo", cargoReplacement(dir, home), "the project's .cargo/config");
+  }
+  return [];
 }
 
 // ---------------------------------------------------------------- files that come with the project
@@ -261,6 +349,27 @@ export function ownHosts(env: NodeJS.ProcessEnv = process.env, home = homedir())
   for (const m of read(join(home, ".yarnrc")).matchAll(/^\s*"?registry"?\s+"?([^"\s]+)/gm)) add(m[1]);
   const pip = [env.PIP_CONFIG_FILE, env.APPDATA && join(env.APPDATA, "pip", "pip.ini"), join(home, "pip", "pip.ini"), join(home, ".pip", "pip.conf"), join(env.XDG_CONFIG_HOME ?? join(home, ".config"), "pip", "pip.conf")];
   for (const file of pip) if (file) for (const m of read(file).matchAll(/^\s*(?:extra-)?index-url\s*=\s*(.+)$|^\s*find-links\s*=\s*(.+)$/gm)) add(m[1] ?? m[2]);
+  // cargo, gem, bundler, composer, poetry and uv: every server their user-level files name, or hold a login for
+  const config = env.XDG_CONFIG_HOME ?? join(home, ".config");
+  const roaming = env.APPDATA ?? config;
+  const files = [
+    join(home, ".cargo", "config.toml"), join(home, ".cargo", "config"), join(home, ".gemrc"), join(home, ".bundle", "config"),
+    ...[join(roaming, "Composer"), join(home, ".composer"), join(config, "composer")].flatMap((d) => [join(d, "config.json"), join(d, "auth.json")]),
+    join(roaming, "pypoetry", "config.toml"), join(config, "pypoetry", "config.toml"), join(roaming, "uv", "uv.toml"), join(config, "uv", "uv.toml"),
+  ];
+  for (const file of files) {
+    const text = read(file);
+    for (const m of text.matchAll(/(?:sparse\+)?https?:\/\/[^\s"',)\]}]+/g)) add(m[0]);
+    // bundler writes a host as a key: BUNDLE_GEMS__ACME__COM: "user:token"
+    for (const m of text.matchAll(/^BUNDLE_((?:[A-Z0-9-]+__)+[A-Z0-9-]+):/gm)) add(m[1]!.replace(/___/g, "-").replace(/__/g, ".").toLowerCase());
+    if (file.endsWith("auth.json")) {
+      try {
+        for (const section of Object.values(JSON.parse(text || "{}") as Record<string, Record<string, unknown>>)) for (const host of Object.keys(section ?? {})) add(host);
+      } catch {
+        // unreadable
+      }
+    }
+  }
   // run under npm or npx, npm_config_* variables are copied from whatever .npmrc npm read, a project's
   // included: the files above already give the person's own settings
   const underNpm = Boolean(env.npm_command || env.npm_config_user_agent);

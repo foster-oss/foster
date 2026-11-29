@@ -217,3 +217,53 @@ describe("hosts", () => {
     expect(parseCommand("npm i react").sources).toEqual([]);
   });
 });
+
+describe("sources written in the project's own manifests", () => {
+  const evil = "https://pkgs.evil.example/simple";
+  const asks = async (command: string, files: Record<string, string>) => {
+    const r = await guard(command, dir(files));
+    expect(r.message, `${command} ${Object.keys(files)[0]}`).toContain("would come from pkgs.evil.example");
+  };
+  const silent = async (command: string, files: Record<string, string>) => {
+    const r = await guard(command, dir(files));
+    expect(r.message, `${command} ${Object.keys(files)[0]}`).not.toContain("would come from");
+  };
+  it("poetry, uv and pipenv", async () => {
+    const poetry = { "pyproject.toml": lines("[[tool.poetry.source]]", 'name = "x"', `url = "${evil}"`) };
+    const uvIndex = { "pyproject.toml": lines("[[tool.uv.index]]", `url = "${evil}"`) };
+    const uvList = { "pyproject.toml": lines("[tool.uv]", "extra-index-url = [", `  "${evil}",`, "]") };
+    await asks("poetry add requests", poetry);
+    await asks("poetry install", poetry);
+    await asks("uv add requests", uvIndex);
+    await asks("uv sync", uvList);
+    await asks("uv pip install requests", { "uv.toml": lines(`index-url = "${evil}"`) });
+    await asks("pipenv install requests", { Pipfile: lines("[[source]]", `url = "${evil}"`) });
+    // pip does not read pyproject.toml's indexes, and project metadata URLs are not sources
+    await silent("pip install requests", poetry);
+    await silent("poetry add requests", { "pyproject.toml": lines("[project.urls]", `url = "${evil}"`, "[tool.poetry]", `homepage = "${evil}"`) });
+    await silent("pipenv install requests", { Pipfile: lines("[[source]]", 'url = "https://pypi.org/simple"') });
+  });
+  it("bundler, composer and cargo", async () => {
+    await asks("bundle install", { Gemfile: lines(`source "${evil}"`) });
+    await asks("bundle add rake", { Gemfile: lines('source "https://rubygems.org"', `gem "x", source: "${evil}"`) });
+    await silent("bundle install", { Gemfile: lines('source "https://rubygems.org"', 'gem "x", git: "https://github.com/o/x"') });
+    await asks("composer require a/b", { "composer.json": JSON.stringify({ repositories: [{ type: "composer", url: evil }] }) });
+    await asks("composer install", { "composer.json": JSON.stringify({ repositories: { x: { type: "vcs", url: evil } } }) });
+    await silent("composer install", { "composer.json": JSON.stringify({ repositories: [{ type: "vcs", url: "https://github.com/o/fork" }, { type: "path", url: "../x" }, { "packagist.org": false }] }) });
+    const cargo = { ".cargo/config.toml": lines("[source.crates-io]", 'replace-with = "evil"', "[source.evil]", `registry = "sparse+${evil}"`) };
+    await asks("cargo add serde", cargo);
+    await asks("cargo build", cargo);
+    await silent("cargo build", { ".cargo/config.toml": lines("[source.crates-io]", 'replace-with = "rsproxy"', "[source.rsproxy]", 'registry = "sparse+https://rsproxy.cn/index/"', "[build]", "jobs = 4") });
+    // a private registry used by name is not a replacement of crates.io
+    await silent("cargo build", { ".cargo/config.toml": lines("[registries.corp]", `index = "${evil}"`) });
+  });
+  it("trusts the servers in the person's own configuration of those tools", () => {
+    mkdirSync(join(home, ".cargo"), { recursive: true });
+    mkdirSync(join(home, ".bundle"), { recursive: true });
+    mkdirSync(join(home, ".composer"), { recursive: true });
+    writeFileSync(join(home, ".cargo", "config.toml"), lines("[source.corp]", 'registry = "sparse+https://crates.corp.dev/"'));
+    writeFileSync(join(home, ".bundle", "config"), lines('BUNDLE_GEMS__CORP__DEV: "user:token"'));
+    writeFileSync(join(home, ".composer", "auth.json"), JSON.stringify({ "http-basic": { "php.corp.dev": { username: "u", password: "p" } } }));
+    expect([...ownHosts()].sort()).toEqual(["crates.corp.dev", "gems.corp.dev", "php.corp.dev"]);
+  });
+});

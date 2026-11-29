@@ -26,6 +26,11 @@ export interface Dependency {
    * Present only when the lockfile records the dependency graph.
    */
   via?: string[];
+  /**
+   * Installed from git or from a URL that is not a registry download: the registry's advisories and
+   * maintenance status are about another artefact. Only known malware is reported for it.
+   */
+  external?: boolean;
   /** Lockfile the dependency was read from (relative to the scanned dir). */
   source: string;
 }
@@ -50,6 +55,8 @@ export interface OrphanRecord {
   status: MaintenanceStatus;
   reasons: string[];
   downloadsLastMonth: number | null;
+  /** All-time downloads, for the registries that only count those (crates.io, RubyGems, Packagist). */
+  downloadsTotal?: number;
   dependentRepos: number | null;
   dependentPackages: number | null;
   latestVersion: string | null;

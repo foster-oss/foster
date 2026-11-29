@@ -1660,7 +1660,7 @@ async function lockfileSquats(deps: Dependency[], check: Checker, exists: (e: Ec
         if (there === null) return null;
       }
       const ownRepos = res.notFound ? 0 : res.record?.dependentRepos;
-      const like = await settleLookAlike(lookAlike(d.ecosystem, d.name, ownRepos, res.record?.downloadsLastMonth), d.ecosystem, d.name, probe);
+      const like = await settleLookAlike(lookAlike(d.ecosystem, d.name, ownRepos, res.record?.downloadsLastMonth, res.record?.downloadsTotal), d.ecosystem, d.name, probe);
       return like ? { dependency: d, missing: false, like, ownRepos } : null;
     } catch {
       return null; // fail open
@@ -1689,12 +1689,22 @@ async function checkLockfileInstall(
   let failed: string | null = null;
   const [hits, { squats, unchecked }] = await Promise.all([
     probe.lockfileMalware(deps).catch((err: Error) => ((failed = err.message), [] as LockedMalware[])),
-    lockfileSquats(allow ? deps.filter((d) => !allow.allows(d.ecosystem, d.name)) : deps, check, exists, probe),
+    // a git or URL dependency is not a registry name, so it cannot be "missing" or a look-alike there
+    lockfileSquats(deps.filter((d) => !d.external && !allow?.allows(d.ecosystem, d.name)), check, exists, probe),
   ]);
   const reasons: string[] = [];
   let decision: Decision = "allow";
-  // npm's empty "0.0.1-security" placeholders replace a removed malicious package: nothing runs, so they are a note
-  const placeholders = hits.filter((h) => SECURITY_PLACEHOLDER.test(h.dependency.version));
+  // npm's empty "0.0.1-security" placeholders replace a removed malicious package. Nothing in them runs, so
+  // one a project merely carries along (fs) is a note; one whose name imitates a popular package (crossenv
+  // for cross-env) is the typo that delivered the malware, and is blocked like the name typed directly.
+  const held = hits.filter((h) => SECURITY_PLACEHOLDER.test(h.dependency.version));
+  const squatted = held.filter((h) => lookAlike(h.dependency.ecosystem, h.dependency.name));
+  const placeholders = held.filter((h) => !squatted.includes(h));
+  if (squatted.length) {
+    decision = "deny";
+    const shown = [...new Set(squatted.map((h) => `${h.dependency.name} (${h.report.id}; did you mean ${lookAlike(h.dependency.ecosystem, h.dependency.name)!.name}?)`))].slice(0, 5).join(", ");
+    reasons.push(`${where} depends on a malicious look-alike that npm removed: ${shown}. The placeholder left in its place installs nothing, but this project once installed the malware: remove the dependency, then rotate any credentials this machine or CI holds.`);
+  }
   const realHits = hits.filter((h) => !SECURITY_PLACEHOLDER.test(h.dependency.version));
   if (realHits.length) {
     decision = "deny";
@@ -1711,7 +1721,7 @@ async function checkLockfileInstall(
     const shown = missing.map((s) => `${s.dependency.name}@${s.dependency.version}${s.like ? ` (did you mean ${s.like.name}?)` : ""}`).join(", ");
     reasons.push(`${where} pins package names that do not exist on the registry: ${shown}. Anyone can register such a name and ship malware under it ("slopsquatting"). Fix the name in the manifest and regenerate the lockfile.`);
   }
-  const alike = squats.filter((s) => !s.missing && s.like);
+  const alike = squats.filter((s) => !s.missing && s.like && !squatted.some((h) => h.dependency.name === s.dependency.name));
   if (alike.length) {
     if (decision === "allow") decision = "ask";
     const shown = alike
@@ -1719,11 +1729,12 @@ async function checkLockfileInstall(
       .join("; ");
     reasons.push(`${where} pins look-alike names of popular packages: ${shown}. Make sure these are the packages you mean.`);
   }
-  if (decision !== "allow") return { verdict: { requested, decision, reason: reasons.join(" ") }, count: deps.length };
-  const reason = failed ? `${where}: could not be checked for malware (${failed})` : `${where}: ${deps.length} locked packages, no known malware or look-alike names`;
   const placeholderNote = placeholders.length
     ? `${where} lists npm's empty placeholder for a removed malicious package: ${[...new Set(placeholders.map((h) => h.dependency.name))].join(", ")}. It installs nothing, but whatever depends on it once named the malware: remove that dependency.`
     : undefined;
+  // said with every other finding too: it must not disappear because something else is also wrong
+  if (decision !== "allow") return { verdict: { requested, decision, reason: [...reasons, placeholderNote].filter(Boolean).join(" "), ...(realHits.length || squatted.length ? { malware: true } : {}) }, count: deps.length, ...(projectNote ? { projectNote } : {}) };
+  const reason = failed ? `${where}: could not be checked for malware (${failed})` : `${where}: ${deps.length} locked packages, no known malware or look-alike names`;
   const lookups = unchecked ? `${where}: ${unchecked} more look-alike name(s) were not looked up (limit ${MAX_LOCK_SUSPECTS} per lockfile). Run \`foster-oss scan\` for the full picture.` : undefined;
   const note = [failed ? reason : undefined, placeholderNote, lookups].filter(Boolean).join(" ") || undefined;
   return { verdict: { requested, decision: "allow", reason, ...(note ? { note } : {}), ...(failed ? { unchecked: true } : {}) }, count: deps.length };
@@ -1907,7 +1918,7 @@ export async function guardCommand(
       if (pre.error) throw pre.error;
       const version = pre.version;
       const result = version ? await check(r.ecosystem, r.name, version) : pre.first!;
-      const extras: VerdictExtras = { lookAlike: lookAlike(r.ecosystem, r.name, result.record?.dependentRepos, result.record?.downloadsLastMonth) };
+      const extras: VerdictExtras = { lookAlike: lookAlike(r.ecosystem, r.name, result.record?.dependentRepos, result.record?.downloadsLastMonth, result.record?.downloadsTotal) };
       if (result.notFound) extras.existsOnRegistry = await exists(r.ecosystem, r.name);
       // a name that does not exist is not anyone's family member
       if (extras.existsOnRegistry !== false) extras.lookAlike = await settleLookAlike(extras.lookAlike, r.ecosystem, r.name, probe);

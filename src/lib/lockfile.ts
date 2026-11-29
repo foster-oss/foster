@@ -226,6 +226,7 @@ export function readDependencies(dir: string, lock: LockfileInfo, textOverride?:
   const isDirect = (name: string, version: string) =>
     roots ? roots.has(nodeKey(name, version)) : declared === null ? true : declared.has(norm(name));
   const via = graph ? introducedBy(graph, roots ?? pairs.filter(([n, v]) => isDirect(n, v)).map(([n, v]) => nodeKey(n, v))) : null;
+  const external = externalEntries(lock.kind, text);
   return dedupe(
     pairs.map(([name, version]): Dependency => {
       const isRoot = isDirect(name, version);
@@ -236,10 +237,83 @@ export function readDependencies(dir: string, lock: LockfileInfo, textOverride?:
         version,
         direct: isRoot,
         ...(by && by.size > 0 ? { via: [...new Set([...by].map(norm))].sort() } : {}),
+        ...(external.has(`${name}@${version}`) ? { external: true } : {}),
         source: lock.file,
       };
     }),
   );
+}
+
+const GIT_SOURCE = /^(git[+:@]|ssh:|github:|gitlab:|bitbucket:)|^https?:\/\/[^"\s]+\.git(#|\?|$)|codeload\.github\.com/i;
+/** A download a registry serves: ".../name/-/name-1.0.0.tgz", or GitHub Packages' ".../download/@scope/…". */
+const REGISTRY_TARBALL = /\/-\/|\/download\/@/;
+const notFromRegistry = (url: string) => GIT_SOURCE.test(url) || (/^https?:\/\//i.test(url) && !REGISTRY_TARBALL.test(url));
+
+/**
+ * The "name@version" pairs of a lockfile that come from git or a plain URL rather than a registry. A
+ * private mirror's downloads look like a registry's and are checked like any other.
+ */
+export function externalEntries(kind: string, text: string): Set<string> {
+  const out = new Set<string>();
+  try {
+    if (kind === "package-lock") {
+      const lock = JSON.parse(text) as { packages?: Record<string, { version?: string; name?: string; resolved?: string }>; dependencies?: Record<string, unknown> };
+      for (const [path, e] of Object.entries(lock.packages ?? {})) {
+        const at = path.lastIndexOf("node_modules/");
+        if (at >= 0 && e.version && e.resolved && notFromRegistry(e.resolved)) out.add(`${e.name ?? path.slice(at + 13)}@${e.version}`);
+      }
+      const walk = (deps: Record<string, unknown> | undefined) => {
+        for (const [name, d] of Object.entries((deps ?? {}) as Record<string, { version?: string; dependencies?: Record<string, unknown> }>)) {
+          if (d.version && notFromRegistry(d.version)) out.add(`${name}@${d.version}`);
+          walk(d.dependencies);
+        }
+      };
+      if (!lock.packages) walk(lock.dependencies);
+    } else if (kind === "yarn-lock") {
+      let name = "";
+      let version = "";
+      let source = false;
+      const close = () => {
+        if (name && version && source) out.add(`${name}@${version}`);
+        name = version = "";
+        source = false;
+      };
+      for (const line of text.split(/\r?\n/)) {
+        if (line && !line.startsWith(" ") && line.endsWith(":")) {
+          close();
+          const head = /^"?((?:@[^/@"]+\/)?[^@"\s]+)@([^,"]+)/.exec(line);
+          if (head) {
+            name = head[1]!;
+            source = GIT_SOURCE.test(head[2]!) || /^https?:/.test(head[2]!) || /^[\w.-]+\/[\w.-]+(#|:?$)/.test(head[2]!);
+          }
+          continue;
+        }
+        const v = /^\s+version:?\s+"?([^"\s]+)"?/.exec(line);
+        if (v) version = v[1]!;
+        const resolved = /^\s+resolved\s+"?([^"\s]+)/.exec(line);
+        if (resolved && notFromRegistry(resolved[1]!)) source = true;
+        const resolution = /^\s+resolution:\s+"?(?:@[^/@"]+\/)?[^@"\s]+@([^"]+)/.exec(line);
+        if (resolution && notFromRegistry(resolution[1]!)) source = true;
+      }
+      close();
+    } else if (kind === "pnpm-lock" && /\b(tarball|repo):/.test(text)) {
+      const doc = pnpmLockDocument(text) as { packages?: Record<string, { name?: string; version?: string; resolution?: { tarball?: string; repo?: string; type?: string } }> } | null;
+      for (const e of Object.values(doc?.packages ?? {})) {
+        const r = e?.resolution;
+        if (e?.name && e.version && r && (r.type === "git" || r.repo || (r.tarball && notFromRegistry(r.tarball)))) out.add(`${e.name}@${e.version}`);
+      }
+    } else if (kind === "uv-lock" || kind === "poetry-lock") {
+      for (const block of text.split(/^\[\[package\]\]\s*$/m).slice(1)) {
+        const name = block.match(/^name\s*=\s*"([^"]+)"/m)?.[1];
+        const version = block.match(/^version\s*=\s*"([^"]+)"/m)?.[1];
+        const elsewhere = /^source\s*=\s*\{\s*(git|url)\s*=/m.test(block) || /^\[package\.source\]\s*\n\s*type\s*=\s*"(git|url)"/m.test(block);
+        if (name && version && elsewhere) out.add(`${name}@${version}`);
+      }
+    }
+  } catch {
+    // unreadable: the version parser reports it
+  }
+  return out;
 }
 
 /** Poetry's poetry.lock (TOML): [[package]] tables with name and version. */
@@ -434,6 +508,7 @@ function tomlPackages(text: string): [string, string][] {
 
 /** Combine two sightings of the same package version: direct anywhere wins, "via" lists are joined. */
 export function mergeInto(prev: Dependency, d: Dependency): void {
+  if (!d.external) delete prev.external; // one copy from the registry: check it as such
   if (d.direct) prev.direct = true;
   if (prev.direct) delete prev.via;
   else if (d.via) prev.via = [...new Set([...(prev.via ?? []), ...d.via])].sort();

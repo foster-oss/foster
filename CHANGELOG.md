@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.9.11
+
+**False alarms on well-known projects, fixed.** Running guard on real repositories found look-alike questions
+for packages that are what they say: `laravel/pail` (beside `laravel/sail`) in a new Laravel app, Symfony's
+newer polyfills, `adler2` in Alacritty's lockfile, and two gems in Mastodon's.
+- A neighbour under the same Packagist vendor, npm scope or Go module owner is never a look-alike.
+- Names with a million or more all-time downloads are trusted (crates.io, RubyGems and Packagist count no
+  monthly downloads).
+
+**A lockfile with a removed malicious look-alike is blocked.** `crossenv@0.0.2-security` (npm's empty
+placeholder for the malware) was only a look-alike question in `npm ci`, and the message did not say it had
+been malware. It is now a deny like `npm i crossenv`; a placeholder that imitates nothing (`fs`) stays a note,
+and the note is no longer dropped when something else is flagged.
+
+**More places an install can come from are read** and asked about: `pyproject.toml` (Poetry, uv),
+`uv.toml`, `Pipfile`, `Gemfile`, `composer.json` repositories and a `.cargo/config` that replaces crates.io.
+Servers named in your own Cargo, Bundler, Composer, Poetry and uv settings are not questioned.
+
+**Git and URL dependencies in lockfiles** are no longer checked as if they were the registry package of that
+name: no advisories, status or look-alike findings for them, only known malware (#2).
+
+**Large monorepos check faster:** advisory lookups run in parallel (Next.js, 3,783 locked packages: about
+30 s before, about 17 s now).
+
 ## 0.9.10
 
 **Security fix: upgrade, and reinstall the hook and skill.**

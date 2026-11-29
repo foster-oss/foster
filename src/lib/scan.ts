@@ -204,6 +204,8 @@ export async function analyzeDependencies(deps: Dependency[], opts: ScanOptions 
       const d = describeForDependency(v, dep);
       vulns.push(d);
     }
+    // from git or a URL: the registry's advisories and status describe another artefact. Known malware stays.
+    if (dep.external) return { dep, vulns: vulns.filter((v) => v.isMalware), record: undefined };
     const record = index.get(indexKey(dep.ecosystem, dep.name));
     // Offline, fall back to the index's own list of unpatched advisories for this package.
     if (opts.offline && record) {
@@ -233,6 +235,8 @@ export async function analyzeDependencies(deps: Dependency[], opts: ScanOptions 
   // 4. Split into "fixed somewhere upstream" and "no fix anywhere", then turn into findings.
   const findings: Finding[] = [];
   for (const p of pending) {
+    // a git or URL copy: no patch, upgrade or maintenance finding applies to it
+    if (p.dep.external && !p.vulns.length) continue;
     // A malicious package or hijacked release: removal, not a patch or an upgrade path.
     const malware = p.vulns.filter((v) => v.isMalware);
     if (malware.length) {

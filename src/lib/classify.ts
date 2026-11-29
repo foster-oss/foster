@@ -181,6 +181,7 @@ export function toOrphanRecord(pkg: RawPackage, ecosystem: Ecosystem, now: Date 
     status,
     reasons,
     downloadsLastMonth: pkg.downloads_period === "last-month" ? (pkg.downloads ?? null) : null,
+    ...(pkg.downloads_period === "total" && pkg.downloads ? { downloadsTotal: pkg.downloads } : {}),
     dependentRepos,
     dependentPackages,
     latestVersion: pkg.latest_release_number ?? null,

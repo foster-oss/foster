@@ -182,15 +182,16 @@ what was checked. It **asks** when:
   `--source`, `npm_config_registry=`, `PIP_INDEX_URL=`, `GOPROXY=`, …, or changes the setting
   (`npm config set registry`, `pip config set`, `go env -w GOPROXY=`);
 - the project does: a `registry=` in its `.npmrc` / `.yarnrc` / `.yarnrc.yml` / `bunfig.toml`, a scope mapped
-  to another server, or `--index-url` lines in a requirements file;
+  to another server, `--index-url` lines in a requirements file, or another source in `pyproject.toml`
+  (Poetry, uv), `uv.toml`, `Pipfile`, `Gemfile`, `composer.json` or a `.cargo/config` that replaces crates.io;
 - an npm, yarn, pnpm or bun lockfile downloads a package from another server than package.json asks for
   ("lockfile injection").
 
 Public registries, well-known mirrors (npmmirror, Tsinghua, Aliyun, download.pytorch.org, goproxy.cn), localhost
 and the registries in **your own** configuration (`~/.npmrc`, pip's user config, your environment) are not
 questioned. To accept another one for good, add it to your own list: `{ "allow": ["registry:npm.acme.dev"] }`
-in `~/.foster.json`. A project's list cannot do that. Not read yet: `pip.conf` inside a virtualenv,
-`pyproject.toml` sources, Gemfile and composer.json repositories, and Cargo configuration.
+in `~/.foster.json`. A project's list cannot do that. A `composer.json` fork on GitHub, GitLab or
+Bitbucket is not questioned, and a private Cargo registry used by name is not one that replaces crates.io.
 
 **Run Foster itself with `--prefix ~/`** when you use `npx` inside a repository you did not write. Without
 it, that repository's `.npmrc` chooses where `npx` downloads from and can run code through `node-options`

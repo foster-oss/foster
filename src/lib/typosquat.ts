@@ -156,6 +156,8 @@ const MIN_TARGET_REPOS = 1000;
 const OWN_REPOS_TRUSTED = 1000;
 /** A look-alike name downloaded this often per month is treated as legitimate. */
 const DOWNLOADS_TRUSTED = 100_000;
+/** The same for registries that count downloads since the start (adler2, annotaterb). */
+const TOTAL_TRUSTED = 1_000_000;
 
 /**
  * Siblings in one family of packages, not a typo of each other: serde_core / serde_cbor, aws-sdk-sts /
@@ -180,10 +182,11 @@ function sameFamily(a: string, b: string): "words" | "codes" | null {
  * The popular package `name` most likely imitates, or undefined. `ownRepos` is the requested
  * package's own dependent-repo count when known: a name that is itself widely used is not a squat.
  */
-export function lookAlike(ecosystem: Ecosystem, name: string, ownRepos?: number | null, ownDownloads?: number | null): LookAlike | undefined {
+export function lookAlike(ecosystem: Ecosystem, name: string, ownRepos?: number | null, ownDownloads?: number | null, totalDownloads?: number): LookAlike | undefined {
   // Dependent-repo counts lag for packages that are new but huge (call-bound, get-proto: a billion
   // downloads a month, "0 dependent repos"). Downloads at this level are not a squat.
   if (ownDownloads !== undefined && ownDownloads !== null && ownDownloads >= DOWNLOADS_TRUSTED) return undefined;
+  if (totalDownloads !== undefined && totalDownloads >= TOTAL_TRUSTED) return undefined;
   const list = loadPopular().get(ecosystem);
   if (!list) return undefined;
   const k = key(ecosystem, name);
@@ -198,11 +201,14 @@ export function lookAlike(ecosystem: Ecosystem, name: string, ownRepos?: number 
     if (Math.abs(candidate.length - k.length) > maxDist) continue;
     const dist = editDistance(k, candidate, maxDist);
     if (dist > maxDist) continue;
+    // laravel/pail beside laravel/sail, symfony/polyfill-php85 beside -php80: only the vendor, scope or
+    // module owner can publish under that prefix, so a neighbour inside it is no impostor
+    if (intrinsicOwner(ecosystem, k, candidate)) continue;
     const family = sameFamily(k, candidate);
     if (family === "words") continue;
     if (family === "codes") {
       // a member of the same family only if the same people publish it: see samePublisher
-      if (!intrinsicOwner(ecosystem, k, candidate) && (!sibling || repos > sibling.dependentRepos)) sibling = { name: candidate, dependentRepos: repos, distance: dist, unlessSamePublisher: true };
+      if (!sibling || repos > sibling.dependentRepos) sibling = { name: candidate, dependentRepos: repos, distance: dist, unlessSamePublisher: true };
       continue;
     }
     // separator-only differences ("lodash.merge" vs "lodash-merge") are a classic trick too

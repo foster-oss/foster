@@ -69,8 +69,9 @@ const MAX_PAGES = 25;
  */
 export async function queryBatch(deps: readonly Dependency[]): Promise<string[][]> {
   const missing = [...new Map(deps.filter((d) => !batchCache.has(batchKey(d))).map((d) => [batchKey(d), d])).values()];
-  for (let start = 0; start < missing.length; start += 1000) {
-    const chunk = missing.slice(start, start + 1000);
+  // a monorepo lockfile is several batches: sent together, or guard runs out of time
+  const chunks = Array.from({ length: Math.ceil(missing.length / 1000) }, (_, n) => missing.slice(n * 1000, (n + 1) * 1000));
+  await mapLimit(chunks, 4, async (chunk) => {
     const queries = chunk.map((d) => ({ package: { name: d.name, ecosystem: OSV_ECOSYSTEM[d.ecosystem] }, version: d.version }));
     const ids: string[][] = chunk.map(() => []);
     // Follow next_page_token: a page can be cut short, even empty, and the advisory left out may be the
@@ -89,7 +90,7 @@ export async function queryBatch(deps: readonly Dependency[]): Promise<string[][
       pending = more;
     }
     chunk.forEach((d, i) => batchCache.set(batchKey(d), ids[i]!));
-  }
+  });
   return deps.map((d) => batchCache.get(batchKey(d)) ?? []);
 }
 
@@ -107,7 +108,8 @@ export function getVuln(id: string): Promise<OsvVuln> {
 /** Fetch full records for a set of ids (deduplicated, limited concurrency). */
 export async function getVulns(ids: Iterable<string>): Promise<Map<string, OsvVuln>> {
   const unique = [...new Set(ids)];
-  const vulns = await mapLimit(unique, 8, (id) => getVuln(id));
+  // one small request per advisory; a large lockfile has hundreds
+  const vulns = await mapLimit(unique, 24, (id) => getVuln(id));
   return new Map(unique.map((id, i) => [id, vulns[i] as OsvVuln]));
 }
 
