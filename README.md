@@ -108,7 +108,7 @@ npx skills add foster-oss/foster    # or with the community skills CLI
 ```
 
 The same commands work in bash, zsh, PowerShell and cmd, on Linux, macOS and Windows. Without the global
-install the skill falls back to `npx -y foster-oss@latest guard`, which works too but is about 1.5 s slower,
+install the skill falls back to `npx -y --prefix ~/ foster-oss@latest guard`, which works too but is about 1.5 s slower,
 and some permission systems refuse it: Claude Code's auto mode blocks `npx -y …@latest` as code fetched from
 the registry, while it lets an installed `foster-oss guard` run. For Claude Code, `skill install` also allows
 Foster's own check (`foster-oss guard` and `foster-oss check`, which only read) in `.claude/settings.json`, for
@@ -132,7 +132,7 @@ or `/plugin marketplace add foster-oss/foster` then `/plugin install foster@fost
     "PreToolUse": [
       {
         "matcher": "Bash|PowerShell",
-        "hooks": [{ "type": "command", "command": "npx -y foster-oss@latest guard --hook claude", "timeout": 60 }]
+        "hooks": [{ "type": "command", "command": "npx -y --prefix ~/ foster-oss@latest guard --hook claude", "timeout": 60 }]
       }
     ]
   }
@@ -147,7 +147,7 @@ your `AGENTS.md` (or `.cursorrules`, `GEMINI.md`, `.github/copilot-instructions.
 
 ```markdown
 Before running any command that installs packages, call the `foster_check_install_command` tool
-(or run `npx -y foster-oss@latest guard -- <the exact command>`). If it says DENY, do not run the command:
+(or run `npx -y --prefix ~/ foster-oss@latest guard -- <the exact command>`). If it says DENY, do not run the command:
 explain why and suggest the alternative it names. If it says ASK, show the reason and let the user decide.
 ```
 
@@ -173,11 +173,35 @@ To skip the check once: `command npm install …` (bash/zsh).
 `foster-oss guard -- npm ci && npm ci` stops on both. `--strict` turns ask into 1, `--quiet` prints nothing
 on allow, `--json` returns every verdict.
 
+### Where packages come from
+
+Guard checks names and versions against public data, so an install that fetches from somewhere else is not
+what was checked. It **asks** when:
+
+- the command names another server: `--registry`, `--index-url`, `--extra-index-url`, `--find-links`,
+  `--source`, `npm_config_registry=`, `PIP_INDEX_URL=`, `GOPROXY=`, …, or changes the setting
+  (`npm config set registry`, `pip config set`, `go env -w GOPROXY=`);
+- the project does: a `registry=` in its `.npmrc` / `.yarnrc` / `.yarnrc.yml` / `bunfig.toml`, a scope mapped
+  to another server, or `--index-url` lines in a requirements file;
+- an npm, yarn, pnpm or bun lockfile downloads a package from another server than package.json asks for
+  ("lockfile injection").
+
+Public registries, well-known mirrors (npmmirror, Tsinghua, Aliyun, download.pytorch.org, goproxy.cn), localhost
+and the registries in **your own** configuration (`~/.npmrc`, pip's user config, your environment) are not
+questioned. To accept another one for good, add it to your own list: `{ "allow": ["registry:npm.acme.dev"] }`
+in `~/.foster.json`. A project's list cannot do that. Not read yet: `pip.conf` inside a virtualenv,
+`pyproject.toml` sources, Gemfile and composer.json repositories, and Cargo configuration.
+
+**Run Foster itself with `--prefix ~/`** when you use `npx` inside a repository you did not write. Without
+it, that repository's `.npmrc` chooses where `npx` downloads from and can run code through `node-options`
+or `script-shell`. Everything Foster ships (hook, MCP config, skill, shell functions, GitHub Action) does.
+An installed `foster-oss` (`npm i -g`) is not affected.
+
 ### False alarms and private packages
 
 A scoped npm package that an `.npmrc` maps to another registry (`@acme:registry=https://npm.acme.dev/`)
-and that the public registry does not have is installed with a note, not called missing. A public package of
-that name is still checked like any other, and known malware is blocked either way.
+and that the public registry does not have is not called missing: the question is only whether you trust that
+server (see above). A public package of that name is still checked like any other, and known malware is blocked.
 
 For anything else Foster flags that you know is fine (an internal package, a name that really is the one you
 mean), list it in `.foster.json` in the project or a folder above it, in `~/.foster.json`, or in
@@ -194,7 +218,6 @@ with whatever repository you clone, so they are limited:
 - a wildcard must name a scope, an owner or a prefix (`@acme/*`, `github.com/acme/*`, `acme-*`): `*` is ignored;
 - what a project's files let through is shown to you, also in the Claude Code hook.
 
-Foster checks a package by name and version against public data: it cannot see what another registry serves.
 The skill tells agents never to edit the list themselves. Please also
 [report the false alarm](https://github.com/foster-oss/foster/issues/new?template=false-alarm.yml): they are
 bugs, and fixed first.
@@ -396,7 +419,7 @@ Listed in the official [MCP Registry](https://registry.modelcontextprotocol.io) 
 or configure it directly (Claude Code, Codex, Cursor, …):
 
 ```json
-{ "mcpServers": { "foster": { "command": "npx", "args": ["-y", "foster-oss@latest", "mcp"] } } }
+{ "mcpServers": { "foster": { "command": "npx", "args": ["-y", "--prefix", "~/", "foster-oss@latest", "mcp"] } } }
 ```
 
 Tools: `foster_check_install_command` (call it before running an install command), `foster_check_package`

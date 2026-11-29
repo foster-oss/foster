@@ -59,6 +59,9 @@ export interface VulnForDependency {
 const batchCache = new Map<string, string[]>();
 const batchKey = (d: Dependency) => `${d.ecosystem}:${d.name}@${d.version}`;
 
+/** OSV answers in pages when a query is large or slow; this many pages is far past any real package. */
+const MAX_PAGES = 25;
+
 /**
  * Query OSV for every dependency in batches of up to 1000. Returns vuln ids per dependency index.
  * Answers are remembered for the life of the process, so guard can ask about every package of a
@@ -68,11 +71,24 @@ export async function queryBatch(deps: readonly Dependency[]): Promise<string[][
   const missing = [...new Map(deps.filter((d) => !batchCache.has(batchKey(d))).map((d) => [batchKey(d), d])).values()];
   for (let start = 0; start < missing.length; start += 1000) {
     const chunk = missing.slice(start, start + 1000);
-    const body = {
-      queries: chunk.map((d) => ({ package: { name: d.name, ecosystem: OSV_ECOSYSTEM[d.ecosystem] }, version: d.version })),
-    };
-    const res = await fetchJson<OsvBatchResponse>(`${OSV}/querybatch`, { method: "POST", body, timeoutMs: 60_000 });
-    res.results.forEach((r, i) => batchCache.set(batchKey(chunk[i]!), (r.vulns ?? []).map((v) => v.id)));
+    const queries = chunk.map((d) => ({ package: { name: d.name, ecosystem: OSV_ECOSYSTEM[d.ecosystem] }, version: d.version }));
+    const ids: string[][] = chunk.map(() => []);
+    // Follow next_page_token: a page can be cut short, even empty, and the advisory left out may be the
+    // malware report. An answer that never ends is an error (guard says "not checked"), not a clean result.
+    let pending: { i: number; token?: string }[] = chunk.map((_, i) => ({ i }));
+    for (let page = 0; pending.length; page++) {
+      if (page >= MAX_PAGES) throw new Error("OSV did not finish answering (too many result pages)");
+      const body = { queries: pending.map((p) => (p.token ? { ...queries[p.i]!, page_token: p.token } : queries[p.i]!)) };
+      const res = await fetchJson<OsvBatchResponse>(`${OSV}/querybatch`, { method: "POST", body, timeoutMs: 60_000 });
+      const more: typeof pending = [];
+      res.results.forEach((r, j) => {
+        const { i } = pending[j]!;
+        ids[i]!.push(...(r.vulns ?? []).map((v) => v.id));
+        if (r.next_page_token) more.push({ i, token: r.next_page_token });
+      });
+      pending = more;
+    }
+    chunk.forEach((d, i) => batchCache.set(batchKey(d), ids[i]!));
   }
   return deps.map((d) => batchCache.get(batchKey(d)) ?? []);
 }
@@ -199,9 +215,17 @@ export interface MalwareReport {
  */
 export async function malwareReports(ecosystem: Ecosystem, name: string, version?: string): Promise<MalwareReport[]> {
   const body = { package: { name, ecosystem: OSV_ECOSYSTEM[ecosystem] }, ...(version ? { version } : {}) };
-  const res = await fetchJson<{ vulns?: OsvVuln[] }>(`${OSV}/query`, { method: "POST", body, timeoutMs: 15_000, retries: 1 });
+  const vulns: OsvVuln[] = [];
+  let token: string | undefined;
+  let page = 0;
+  do {
+    if (page++ >= MAX_PAGES) throw new Error("OSV did not finish answering (too many result pages)");
+    const res = await fetchJson<{ vulns?: OsvVuln[]; next_page_token?: string }>(`${OSV}/query`, { method: "POST", body: token ? { ...body, page_token: token } : body, timeoutMs: 15_000, retries: 1 });
+    vulns.push(...(res.vulns ?? []));
+    token = res.next_page_token;
+  } while (token);
   const dep: Dependency = { ecosystem, name, version: version ?? "0", direct: true, source: "guard" };
-  return (res.vulns ?? [])
+  return vulns
     .filter((v) => !v.withdrawn && isMalwareRecord(v))
     .map((v) => {
       const id = v.id.startsWith("MAL-") ? v.id : (v.aliases?.find((a) => a.startsWith("MAL-")) ?? displayId(v));

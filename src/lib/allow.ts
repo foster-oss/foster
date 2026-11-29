@@ -18,6 +18,8 @@ export interface AllowList {
   allows(ecosystem: Ecosystem, name: string): Allowed | null;
   /** Lists that could not be read and entries that were ignored: guard says so. */
   warnings: string[];
+  /** Registry hosts the person trusts ("registry:npm.acme.dev"), from their own lists only. */
+  hosts: Set<string>;
 }
 
 export interface Allowed {
@@ -49,10 +51,17 @@ interface Rule extends Allowed {
   pattern: string;
 }
 
-function compile(entries: string[], source: string, fromProject: boolean, warnings: string[]): Rule[] {
+function compile(entries: string[], source: string, fromProject: boolean, warnings: string[], hosts: Set<string>): Rule[] {
   const rules: Rule[] = [];
   const ignored: string[] = [];
   for (const entry of entries.map((e) => e.trim()).filter(Boolean)) {
+    const host = /^registry:(?:[a-z+]+:\/\/)?([^/*\s]+)\/?$/i.exec(entry)?.[1];
+    if (host) {
+      // a cloned repository must not be able to vouch for its own server
+      if (fromProject) warnings.push(`${source}: ignored "${entry}" (only your own ~/.foster.json or FOSTER_ALLOW can trust a registry)`);
+      else hosts.add(host.toLowerCase());
+      continue;
+    }
     const m = /^([a-z]+):(.+)$/.exec(entry);
     const ecosystem = m && ECOSYSTEMS.has(m[1] as Ecosystem) ? (m[1] as Ecosystem) : null;
     const pattern = ecosystem ? m![2]! : entry;
@@ -91,14 +100,16 @@ export function privateScopeRegistry(dir: string, name: string, env: NodeJS.Proc
   const scope = /^(@[^/]+)\//.exec(name)?.[1]?.toLowerCase();
   if (!scope) return null;
   const found = (url: string, fromProject: boolean) => (PUBLIC_NPM.test(url) ? null : { url, fromProject });
-  const fromEnv = env[`npm_config_${scope}:registry`] ?? env[`NPM_CONFIG_${scope}:registry`];
+  // under npm or npx these variables are npm's copy of whatever .npmrc it read: read the files instead
+  const underNpm = Boolean(env.npm_command || env.npm_config_user_agent);
+  const fromEnv = underNpm ? undefined : env[`npm_config_${scope}:registry`] ?? env[`NPM_CONFIG_${scope}:registry`];
   if (fromEnv) return found(fromEnv, false);
   const files: { file: string; fromProject: boolean }[] = [];
   for (let d = resolve(dir); ; d = dirname(d)) {
     if (d !== resolve(home)) files.push({ file: join(d, ".npmrc"), fromProject: true });
     if (dirname(d) === d) break;
   }
-  files.push({ file: env.NPM_CONFIG_USERCONFIG ?? join(home, ".npmrc"), fromProject: false });
+  files.push({ file: env.NPM_CONFIG_USERCONFIG || env.npm_config_userconfig || join(home, ".npmrc"), fromProject: false });
   for (const { file, fromProject } of files) {
     if (!existsSync(file)) continue;
     let text = "";
@@ -133,12 +144,13 @@ export function findAllowFile(dir: string, home = homedir()): string | null {
  */
 export function loadAllowList(cwd: string, env: NodeJS.ProcessEnv = process.env, home = homedir()): AllowList | null {
   const warnings: string[] = [];
-  const rules = compile((env.FOSTER_ALLOW ?? "").split(/[\s,]+/), "FOSTER_ALLOW", false, warnings);
+  const hosts = new Set<string>();
+  const rules = compile((env.FOSTER_ALLOW ?? "").split(/[\s,]+/), "FOSTER_ALLOW", false, warnings, hosts);
   const read = (file: string, source: string, fromProject: boolean) => {
     try {
       const doc = JSON.parse(readFileSync(file, "utf8").replace(/^﻿/, "")) as { allow?: unknown };
       const entries = Array.isArray(doc.allow) ? doc.allow.filter((x): x is string => typeof x === "string") : [];
-      rules.push(...compile(entries, source, fromProject, warnings));
+      rules.push(...compile(entries, source, fromProject, warnings, hosts));
     } catch (err) {
       warnings.push(`${file} could not be read (${(err as Error).message.slice(0, 120)}); its allow list is ignored`);
     }
@@ -147,9 +159,10 @@ export function loadAllowList(cwd: string, env: NodeJS.ProcessEnv = process.env,
   if (existsSync(own)) read(own, "~/.foster.json", false);
   const project = findAllowFile(cwd, home);
   if (project) read(project, `.foster.json in ${dirname(project)}`, true);
-  if (!rules.length && !warnings.length) return null;
+  if (!rules.length && !warnings.length && !hosts.size) return null;
   return {
     warnings,
+    hosts,
     allows: (ecosystem, name) => {
       const rule = rules.find((r) => ruleMatches(r, ecosystem, name));
       return rule ? { source: rule.source, fromProject: rule.fromProject } : null;

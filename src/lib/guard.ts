@@ -11,6 +11,7 @@ import { lockfileMalware, malwareReports, queryBatch, type LockedMalware, type M
 import { describeAlternatives } from "./replacements.js";
 import type { Dependency, Ecosystem } from "./types.js";
 import { loadAllowList, privateScopeRegistry, type AllowList } from "./allow.js";
+import { commandSources, declaredRemote, hostOf, isTrusted, lockfileDownloads, ownHosts, projectNpmSources, requirementSources, type Source } from "./sources.js";
 import { existsOnRegistry, FOSTER_PACKAGE, fosterImpostorMessage, impersonatesFoster, lookAlike, samePublisher, type LookAlike } from "./typosquat.js";
 
 /**
@@ -878,9 +879,10 @@ export function parseCommand(
   cwd: string = process.cwd(),
   depth = 0,
   vars: Map<string, string> = new Map(),
-): { packages: RequestedPackage[]; lockfiles: LockfileInstall[] } {
+): { packages: RequestedPackage[]; lockfiles: LockfileInstall[]; sources: Source[] } {
   const found: RequestedPackage[] = [];
   const locked: LockfileInstall[] = [];
+  const sources: Source[] = [];
   let dir = cwd;
   const nested = (script: string, env: Map<string, string> = vars) => {
     if (depth + 1 >= MAX_DEPTH) {
@@ -890,6 +892,7 @@ export function parseCommand(
     const inner = parseCommand(script, dir, depth + 1, new Map(env));
     found.push(...inner.packages);
     locked.push(...inner.lockfiles);
+    sources.push(...inner.sources);
   };
   let prev: string[] | null = null;
   // PowerShell's ( … ) is its own command here, so what it feeds waits for it: iex ("npm i " + "x"),
@@ -958,6 +961,8 @@ export function parseCommand(
     if (!cmd0) continue;
     // "pnpm@9.1.0" (the corepack form) is pnpm; Windows finds NPM, npm.cmd and npm.ps1 alike
     const cmd = baseName(cmd0).replace(/^(npm|npx|pnpm|pnpx|yarn)@.*$/, "$1");
+    // where this command fetches from: --registry, PIP_INDEX_URL=…, npm config set registry …
+    sources.push(...commandSources(cmd, rest, env, dir));
     if (["cd", "pushd", "chdir", "set-location", "sl", "push-location"].includes(cmd)) {
       // PowerShell: Set-Location -Path web; cmd: cd /d D:\web; bash: cd -- web, cd -P web, cd ~/web
       const to = rest.filter((a) => !/^-(path|literalpath)$/i.test(a) && !/^\/d$/i.test(a) && a !== "--" && !/^-[LPe@]+$/.test(a))[0];
@@ -1214,6 +1219,7 @@ export function parseCommand(
   return {
     packages: [...new Map(found.map((r) => [`${r.ecosystem}:${r.name}@${r.version ?? r.range ?? ""}`, r])).values()],
     lockfiles: [...new Map(locked.map((l) => [`${l.ecosystem}:${l.dir}:${l.file ?? ""}`, l])).values()],
+    sources: [...new Map(sources.map((s) => [`${s.ecosystem}:${s.value}:${s.via}`, s])).values()],
   };
 }
 
@@ -1738,6 +1744,82 @@ export async function goModuleOf(path: string, exists: (e: Ecosystem, n: string)
   return path;
 }
 
+const REGISTRY_NAME: Record<Ecosystem, string> = { npm: "npm registry", pypi: "PyPI", cargo: "crates.io", rubygems: "rubygems.org", packagist: "Packagist", go: "Go module proxy" };
+
+/**
+ * One question per server an install would fetch from that is neither public nor the person's own: the
+ * command's flags and environment, the project's registry settings, a scope's remapping, lockfile URLs.
+ */
+function sourceVerdicts(
+  parsed: ReturnType<typeof parseCommand>,
+  requested: RequestedPackage[],
+  privateOf: ({ url: string; fromProject: boolean } | null)[],
+  cwd: string,
+  allow: AllowList | null,
+): PackageVerdict[] {
+  const sources: Source[] = [...parsed.sources];
+  const npmDirs = new Set<string>();
+  for (const r of requested) if (r.ecosystem === "npm" && !r.remote && !r.unresolved) npmDirs.add(r.dir ?? cwd);
+  for (const l of parsed.lockfiles) {
+    if (l.ecosystem === "npm") npmDirs.add(l.dir);
+    if (l.ecosystem === "pypi" && l.file) sources.push(...requirementSources(resolve(l.dir, l.file)));
+  }
+  for (const dir of npmDirs) sources.push(...projectNpmSources(dir));
+  privateOf.forEach((p, i) => {
+    if (p?.fromProject) sources.push({ ecosystem: "npm", value: p.url, via: `the project's .npmrc, for ${requested[i]!.name.split("/")[0]}` });
+  });
+
+  const own = ownHosts();
+  for (const h of allow?.hosts ?? []) own.add(h);
+  const asked = new Map<string, { ecosystem: Ecosystem; vias: Set<string> }>();
+  for (const s of sources) {
+    const host = hostOf(s.value);
+    if (!host || isTrusted(s.ecosystem, host, own)) continue;
+    const entry = asked.get(host) ?? { ecosystem: s.ecosystem, vias: new Set<string>() };
+    entry.vias.add(s.via);
+    asked.set(host, entry);
+  }
+
+  // lockfile entries downloaded from elsewhere: "npm ci" fetches exactly these URLs, whatever the version says
+  const locked = new Map<string, { names: Set<string>; file: string }>();
+  for (const l of parsed.lockfiles) {
+    if (l.ecosystem !== "npm" || l.named || l.file) continue;
+    let declared: Set<string> | null = null; // reading every package.json is only needed for an odd URL
+    for (const d of lockfileDownloads(l.dir)) {
+      const host = hostOf(d.url.replace(/^(github|gitlab|bitbucket):.*/, "https://$1.com/"));
+      // a git or URL dependency package.json names openly is the project's choice, not a swapped download
+      if (!host || isTrusted("npm", host, own) || asked.has(host)) continue;
+      declared ??= declaredRemote(l.dir);
+      if (declared.has(`${d.name} ${host}`)) continue;
+      // GitHub serves a git dependency's archive from codeload.github.com
+      if (host === "codeload.github.com" && declared.has(`${d.name} github.com`)) continue;
+      const entry = locked.get(host) ?? { names: new Set<string>(), file: d.file };
+      entry.names.add(d.name);
+      locked.set(host, entry);
+    }
+  }
+
+  const shown = (host: string) => (host === "?" ? "a server Foster cannot see (a variable)" : host);
+  // trusting a whole code forge would trust everyone's repositories on it: not suggested
+  const accept = (host: string) => (host === "?" || /^(codeload.)?(github.com|gitlab.com|bitbucket.org)$/.test(host) ? "" : ` If the server is yours, a person can add "registry:${host}" to ~/.foster.json.`);
+  const verdict = (ecosystem: Ecosystem, host: string, via: string, reason: string): PackageVerdict => ({
+    requested: { ecosystem, name: host, spec: via },
+    decision: "ask",
+    reason,
+  });
+  return [
+    ...[...asked].map(([host, { ecosystem, vias }]) => {
+      const via = [...vias].join(", ");
+      return verdict(ecosystem, host, via, `Packages would come from ${shown(host)}, not the public ${REGISTRY_NAME[ecosystem]} (set by ${via}). Foster checks names against public data and cannot check what that server sends. Install only if you trust it.${accept(host)}`);
+    }),
+    ...[...locked].map(([host, { names, file }]) => {
+      const list = [...names];
+      const what = `${list.slice(0, 5).join(", ")}${list.length > 5 ? ` and ${list.length - 5} more` : ""}`;
+      return verdict("npm", host, file, `${file} downloads ${what} from ${host}, not the npm registry, and package.json does not ask for a URL. A changed lockfile is a known way to swap a package's code. Install only if you expect this.${accept(host)}`);
+    }),
+  ];
+}
+
 /** Shown under every flag that is not known malware. Agents are told not to act on the allow list themselves. */
 export const FALSE_ALARM =
   "Is this a false alarm? Report it: https://github.com/foster-oss/foster/issues/new?template=false-alarm.yml (a person, not an agent, can also allow a package for this project in .foster.json).";
@@ -1830,14 +1912,14 @@ export async function guardCommand(
       // a name that does not exist is not anyone's family member
       if (extras.existsOnRegistry !== false) extras.lookAlike = await settleLookAlike(extras.lookAlike, r.ecosystem, r.name, probe);
       const elsewhere = privateOf[i];
-      const host = elsewhere?.url.replace(/^[a-z]+:\/\//i, "").replace(/\/.*$/, "");
+      const host = elsewhere ? hostOf(elsewhere.url) ?? "this machine" : "";
       // @acme/x from another registry that the public one does not have: a private package. A report may
       // still name it (removed malware, which a repository's .npmrc could serve from anywhere): ask OSV.
       if (elsewhere && result.notFound && extras.existsOnRegistry !== true) {
         const reports = await probe.malware(r.ecosystem, r.name).catch(() => [] as MalwareReport[]);
         if (reports.length) return { ...verdictFor(r, result, { malware: reports, versionKnown: false }), requested: r };
         const note = `${r.name} (npm) is not on the public registry; .npmrc fetches it from ${host}, which Foster cannot check.`;
-        return { requested: r, decision: "allow", reason: note, note, ...(elsewhere.fromProject ? { projectConfig: true } : {}) };
+        return { requested: r, decision: "allow", reason: note, note };
       }
       if (!(result.notFound && extras.existsOnRegistry === false)) {
         extras.versionKnown = version !== undefined;
@@ -1850,13 +1932,7 @@ export async function guardCommand(
         extras.installRisk = installRisk;
       }
       const shown = r.range && version ? { ...r, version } : r;
-      const verdict: PackageVerdict = { ...verdictFor(shown, result, extras), requested: r };
-      // a public name the project fetches from elsewhere: what was checked is the public package
-      if (elsewhere?.fromProject && verdict.decision === "allow") {
-        const note = `${r.name} (npm): Foster checked the public package, but the project's .npmrc fetches it from ${host}.`;
-        return { ...verdict, note: verdict.note ? `${verdict.note} ${note}` : note, projectConfig: true };
-      }
-      return verdict;
+      return { ...verdictFor(shown, result, extras), requested: r };
     } catch (err) {
       // Fail open: a network problem must not block development, but say so. Known malware is still
       // looked up on its own (OSV), so a package index that is down does not let it through.
@@ -1877,6 +1953,12 @@ export async function guardCommand(
       verdicts.push(verdict);
       lockVerdicts.add(verdict);
     }
+  }
+  // where it all comes from: a server that is neither public nor the person's own is asked about
+  const fromSources = sourceVerdicts(parsed, requested, privateOf, cwd ?? process.cwd(), allow);
+  for (const v of fromSources) {
+    verdicts.push(v);
+    lockVerdicts.add(v); // no name in an allow list covers a server
   }
   // what people accepted: an allow list turns a question or a "does not exist" into a note, never known
   // malware or an install from a URL, and never silently
@@ -1944,6 +2026,7 @@ export async function guardWithin(line: string, options: GuardOptions = {}, ms =
 
 /** Does this command install anything Foster can check? Cheap: no network. */
 export function installsSomething(line: string, cwd?: string): boolean {
-  const { packages, lockfiles } = parseCommand(line, cwd);
-  return packages.length > 0 || lockfiles.length > 0;
+  const { packages, lockfiles, sources } = parseCommand(line, cwd);
+  // a command that only repoints the registry changes every install after it
+  return packages.length > 0 || lockfiles.length > 0 || sources.length > 0;
 }

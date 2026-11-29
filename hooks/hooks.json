@@ -3,7 +3,7 @@
     "PreToolUse": [
       {
         "matcher": "Bash|PowerShell",
-        "hooks": [{ "type": "command", "command": "npx -y foster-oss@latest guard --hook claude", "timeout": 60 }]
+        "hooks": [{ "type": "command", "command": "npx -y --prefix ~/ foster-oss@latest guard --hook claude", "timeout": 60 }]
       }
     ]
   }

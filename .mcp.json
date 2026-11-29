@@ -1,5 +1,5 @@
 {
   "mcpServers": {
-    "foster": { "command": "npx", "args": ["-y", "foster-oss@latest", "mcp"] }
+    "foster": { "command": "npx", "args": ["-y", "--prefix", "~/", "foster-oss@latest", "mcp"] }
   }
 }

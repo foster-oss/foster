@@ -542,7 +542,7 @@ describe("found in the 0.8.4 review", () => {
     expect(parseCommand("corepack yarn@4.1.0 install", cwd).lockfiles.map((l) => l.tool)).toEqual(["yarn install"]);
     expect(parseCommand("corepack pnpm@9.1.0 add crossenv", cwd).packages.map((p) => p.name)).toEqual(["crossenv"]);
     expect(parseCommand("pnpx crossenv", cwd).packages.map((p) => p.name)).toEqual(["crossenv"]);
-    expect(parseCommand("corepack enable", cwd)).toEqual({ packages: [], lockfiles: [] });
+    expect(parseCommand("corepack enable", cwd)).toEqual({ packages: [], lockfiles: [], sources: [] });
     expect(shellInit("bash")).toMatch(/^corepack\(\) \{ case "\$\{1:-\}" in [^)]*enable\|disable\) ;; \*\) __foster_guard corepack/m);
   });
 });

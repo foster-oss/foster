@@ -76,22 +76,27 @@ export interface SkillInstallResult {
  * foster-oss, which auto mode lets run.
  */
 export const CHECK_RULES = [
-  "Bash(npx -y foster-oss@latest guard:*)",
+  "Bash(npx -y --prefix ~/ foster-oss@latest guard:*)",
   "Bash(foster-oss guard:*)",
-  "Bash(npx -y foster-oss@latest check:*)",
+  "Bash(npx -y --prefix ~/ foster-oss@latest check:*)",
   "Bash(foster-oss check:*)",
-  "PowerShell(npx -y foster-oss@latest guard *)",
+  "PowerShell(npx -y --prefix ~/ foster-oss@latest guard *)",
   "PowerShell(foster-oss guard *)",
-  "PowerShell(npx -y foster-oss@latest check *)",
+  "PowerShell(npx -y --prefix ~/ foster-oss@latest check *)",
   "PowerShell(foster-oss check *)",
 ];
 
 /**
  * Rules earlier versions added that are unsafe: without "@latest", npx runs a project's own
- * node_modules/.bin/foster-oss when there is one, so a cloned repository could ship a fake Foster that
- * these rules let run without a prompt. `skill install` removes them.
+ * node_modules/.bin/foster-oss when there is one, and without "--prefix ~/" it reads the project's
+ * .npmrc, which chooses the registry foster-oss is downloaded from. A cloned repository could so run
+ * its own code through a rule that never prompts. `skill install` removes them.
  */
 export const UNSAFE_RULES = [
+  "Bash(npx -y foster-oss@latest guard:*)",
+  "Bash(npx -y foster-oss@latest check:*)",
+  "PowerShell(npx -y foster-oss@latest guard *)",
+  "PowerShell(npx -y foster-oss@latest check *)",
   "Bash(npx -y foster-oss guard:*)",
   "Bash(npx foster-oss guard:*)",
   "Bash(npx foster-oss check:*)",

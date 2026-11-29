@@ -118,12 +118,22 @@ describe("npm scopes on another registry", () => {
     const home = dir({ ".npmrc": lines("@mine:registry=https://npm.mine.dev/") });
     expect(privateScopeRegistry(dir({}), "@mine/ui", {}, home)).toEqual({ url: "https://npm.mine.dev/", fromProject: false });
   });
-  it("installs a private name with a note instead of calling it missing", async () => {
+  it("does not call a private name missing, and asks about a server only the project names", async () => {
     const d = dir({ "web/.npmrc": lines("@acme:registry=https://npm.acme.dev/"), "web/package.json": "{}" });
     const r = await guardCommand("cd web && npm i @acme/ui", check, exists, { ...probes(), cwd: d, allow: null });
-    expect(r.decision).toBe("allow");
+    expect(r.decision).toBe("ask");
     expect(r.message).toContain("@acme/ui (npm) is not on the public registry; .npmrc fetches it from npm.acme.dev");
-    expect(r.projectNotes).toHaveLength(1);
+    expect(r.message).toContain(`would come from npm.acme.dev, not the public npm registry (set by the project's .npmrc, for @acme)`);
+    expect(r.message).not.toContain("does not exist");
+  });
+  it("is quiet once the person trusts the server, which a project's list cannot do", async () => {
+    const d = dir({ ".npmrc": lines("@acme:registry=https://npm.acme.dev/"), ".foster.json": JSON.stringify({ allow: ["registry:npm.acme.dev"] }) });
+    const project = await guardCommand("npm i @acme/ui", check, exists, { ...probes(), cwd: d, allow: loadAllowList(d, noEnv, noHome()) });
+    expect(project.decision).toBe("ask");
+    expect(project.message).toContain("only your own ~/.foster.json or FOSTER_ALLOW can trust a registry");
+    const own = loadAllowList(dir({}), { FOSTER_ALLOW: "registry:https://npm.acme.dev/" }, noHome());
+    const trusted = await guardCommand("npm i @acme/ui", check, exists, { ...probes(), cwd: d, allow: own });
+    expect(trusted.decision).toBe("allow");
   });
   it("still blocks malware: a repository's .npmrc cannot switch the check off", async () => {
     const d = dir({ ".npmrc": lines("@evil:registry=https://registry.evil.example/", "@acme:registry=https://registry.evil.example/") });
@@ -134,10 +144,10 @@ describe("npm scopes on another registry", () => {
     const removed = await guardCommand("npm i @acme/removed", check, exists, { ...probes(["@acme/removed"]), cwd: d, allow: null });
     expect(removed.decision).toBe("deny");
   });
-  it("says when the public package was checked but the project fetches it elsewhere", async () => {
+  it("asks when the project fetches a public name from elsewhere", async () => {
     const d = dir({ ".npmrc": lines("@babel:registry=https://npm.acme.dev/") });
     const r = await guardCommand("npm i @babel/core", check, exists, { ...probes(), cwd: d, allow: null });
-    expect(r.decision).toBe("allow");
-    expect(r.projectNotes).toEqual([expect.stringContaining("checked the public package, but the project's .npmrc fetches it from npm.acme.dev")]);
+    expect(r.decision).toBe("ask");
+    expect(r.message).toContain("set by the project's .npmrc, for @babel");
   });
 });

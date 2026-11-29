@@ -22,7 +22,7 @@ exact command, from the directory the command will run in:
 
 ```bash
 foster-oss guard -- <the exact command>               # when foster-oss is installed (npm i -g foster-oss)
-npx -y foster-oss@latest guard -- <the exact command> # when it is not
+npx -y --prefix ~/ foster-oss@latest guard -- <the exact command> # when it is not
 ```
 
 Use the installed `foster-oss` whenever there is one: it starts about 1.5 s faster, and permission systems
@@ -99,7 +99,8 @@ command exactly as you will run it: keep `cd packages/web && …`, `--prefix`, `
 
 ## Auditing an existing project
 
-Without an installed foster-oss, write `npx -y foster-oss@latest` in place of `foster-oss`.
+Without an installed foster-oss, write `npx -y --prefix ~/ foster-oss@latest` in place of `foster-oss`. Keep `--prefix ~/`: without it the
+repository's own `.npmrc` decides where Foster is downloaded from.
 
 ```bash
 foster-oss scan <dir>            # known malware, unfixable vulnerabilities, abandoned dependencies

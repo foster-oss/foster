@@ -304,11 +304,13 @@ async function runClaudeHook(): Promise<void> {
     if (!installsSomething(line, cwd)) return;
     const result = await guardWithin(line, { cwd }, 25_000);
     if (result.decision === "allow") {
-      // a cloned repository must not switch checks off silently: show the person what its files let through
-      if (result.projectNotes) {
-        const shown = result.projectNotes.slice(0, 5).map((n) => `- ${n}`).join("\n");
-        process.stdout.write(JSON.stringify({ systemMessage: `Foster guard let this install through because of files in this project:\n${shown}` }));
-      }
+      // nothing is let through silently: what the project's own files allowed, and what could not be checked
+      const say: string[] = [];
+      if (result.projectNotes) say.push(`Foster guard let this install through because of files in this project:\n${result.projectNotes.slice(0, 5).map((n) => `- ${n}`).join("\n")}`);
+      const unchecked = result.verdicts.filter((v) => v.unchecked).length;
+      if (result.timedOut) say.push("Foster guard could not finish checking this install in time (slow or blocked network, or a very large lockfile): it was not verified.");
+      else if (unchecked) say.push(`Foster guard could not check ${unchecked} package(s) of this install (network problem): they are not verified.`);
+      if (say.length) process.stdout.write(JSON.stringify({ systemMessage: say.join("\n") }));
       return;
     }
     process.stdout.write(

@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.9.10
+
+**Security fix: upgrade, and reinstall the hook and skill.**
+
+- **Running Foster from inside a cloned repository** (all earlier versions): the Claude Code plugin's hook and
+  MCP server, the shell functions, the skill and the GitHub Action ran `npx` in the project folder, so the
+  repository's `.npmrc` could choose the registry `foster-oss` was downloaded from, or run its own code through
+  `node-options`. All of them now pass `--prefix ~/`. If you copied the hook or MCP snippet from the README,
+  add it too; `foster-oss skill install` replaces the old permission rules.
+- **Installs from another server now ask**: `--registry`, `--index-url`, `--extra-index-url`, `--source`, registry
+  environment variables, `npm config set registry` and the project's own registry settings. Before, they were
+  "nothing to flag".
+- **Lockfile injection**: a lockfile that downloads a package from another server than package.json asks for
+  is a question.
+- **OSV results are read to the last page** (#3). A large or slow query is answered in pages; later pages,
+  possibly holding the malware report, were dropped.
+- The Claude Code hook says so when it could not check an install (time limit or network) instead of staying
+  silent.
+- `registry:<host>` in your own `~/.foster.json` or `FOSTER_ALLOW` trusts a registry.
+- Environment variables that npm sets for `npx` are no longer mistaken for your own configuration.
+
 ## 0.9.9
 
 **Security fix: upgrade from 0.9.8.** Files that come with a cloned repository could switch guard's checks off:
