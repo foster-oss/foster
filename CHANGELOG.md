@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.9.9
+
+**Security fix: upgrade from 0.9.8.** Files that come with a cloned repository could switch guard's checks off:
+- an `.npmrc` mapping a scope to another registry skipped every check for that scope, so known malware such as
+  `@ctrl/tinycolor@4.1.1` was allowed (0.9.8 only);
+- a `.foster.json` of `{"allow": ["*"]}` let look-alike names, names that do not exist and installs from a URL
+  through, and the Claude Code hook showed nothing.
+
+Now:
+- a mapped scope's public packages are checked as usual, and malware reports are looked up even for names the
+  public registry does not have; only "does not exist" is waived;
+- a wildcard must name a scope, an owner or a prefix (`*` and friends are ignored, and guard says so);
+- no list allows an install from a URL or git repository;
+- whatever a project's files let through is shown to the person, also by the Claude Code hook and by
+  `guard --quiet`;
+- `~/.foster.json` is read as your own list, together with the project's.
+
 ## 0.9.8
 
 Guard is now tested against the real shells, and false alarms have a way out that never lets malware in.

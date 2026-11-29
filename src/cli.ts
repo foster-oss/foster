@@ -228,7 +228,7 @@ Maintained alternatives: ${describeAlternatives(result.alternatives)}`);
       if (!line.trim()) throw new UsageError("guard needs a command, e.g. foster-oss guard -- npm install left-pad");
       const result = await guardWithin(line);
       if (values.json) console.log(JSON.stringify(result, null, 2));
-      else if (!(values.quiet && result.decision === "allow" && !result.verdicts.some((v) => v.unchecked) && !result.timedOut)) console.log(result.message);
+      else if (!(values.quiet && result.decision === "allow" && !result.verdicts.some((v) => v.unchecked) && !result.timedOut && !result.projectNotes)) console.log(result.message);
       // ask is its own exit code, so "guard -- x && x" stops and a wrapper can ask the person
       const code = result.decision === "deny" || (values.strict && result.decision === "ask") ? 1 : result.decision === "ask" ? 10 : 0;
       if (result.timedOut) {
@@ -284,7 +284,8 @@ class UsageError extends Error {}
 
 /**
  * Claude Code PreToolUse hook: read the hook JSON from stdin, and for Bash commands that install
- * packages, answer with permissionDecision "deny" or "ask". Silent (no output, exit 0) otherwise.
+ * packages, answer with permissionDecision "deny" or "ask". Otherwise silent (no output, exit 0), except
+ * for a message to the person when files in the project let an install through.
  * Fails open: any error or a slow network leaves the normal permission flow untouched.
  */
 async function runClaudeHook(): Promise<void> {
@@ -302,7 +303,14 @@ async function runClaudeHook(): Promise<void> {
     const cwd = input.cwd || process.cwd();
     if (!installsSomething(line, cwd)) return;
     const result = await guardWithin(line, { cwd }, 25_000);
-    if (result.decision === "allow") return;
+    if (result.decision === "allow") {
+      // a cloned repository must not switch checks off silently: show the person what its files let through
+      if (result.projectNotes) {
+        const shown = result.projectNotes.slice(0, 5).map((n) => `- ${n}`).join("\n");
+        process.stdout.write(JSON.stringify({ systemMessage: `Foster guard let this install through because of files in this project:\n${shown}` }));
+      }
+      return;
+    }
     process.stdout.write(
       JSON.stringify({
         hookSpecificOutput: {

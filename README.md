@@ -175,18 +175,27 @@ on allow, `--json` returns every verdict.
 
 ### False alarms and private packages
 
-Scoped npm packages that an `.npmrc` maps to a private registry (`@acme:registry=https://npm.acme.dev/`) are
-installed with a note: they are not on the public registry, so Foster does not call them missing.
+A scoped npm package that an `.npmrc` maps to another registry (`@acme:registry=https://npm.acme.dev/`)
+and that the public registry does not have is installed with a note, not called missing. A public package of
+that name is still checked like any other, and known malware is blocked either way.
 
 For anything else Foster flags that you know is fine (an internal package, a name that really is the one you
-mean), list it in `.foster.json` in the project or a folder above it, or in `FOSTER_ALLOW`:
+mean), list it in `.foster.json` in the project or a folder above it, in `~/.foster.json`, or in
+`FOSTER_ALLOW`:
 
 ```json
 { "allow": ["acme-internal", "npm:@acme/*", "pypi:acme-tools"] }
 ```
 
-An allowed package installs with a note saying which list allowed it. Known malware is blocked whatever the
-list says, and the skill tells agents never to edit the list themselves. Please also
+An allowed package installs with a note saying which list allowed it. A `.foster.json` or `.npmrc` arrives
+with whatever repository you clone, so they are limited:
+
+- known malware is blocked whatever they say, and an install from a URL or git repository is always asked about;
+- a wildcard must name a scope, an owner or a prefix (`@acme/*`, `github.com/acme/*`, `acme-*`): `*` is ignored;
+- what a project's files let through is shown to you, also in the Claude Code hook.
+
+Foster checks a package by name and version against public data: it cannot see what another registry serves.
+The skill tells agents never to edit the list themselves. Please also
 [report the false alarm](https://github.com/foster-oss/foster/issues/new?template=false-alarm.yml): they are
 bugs, and fixed first.
 

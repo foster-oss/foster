@@ -4,87 +4,123 @@ import { dirname, join, resolve } from "node:path";
 import type { Ecosystem } from "./types.js";
 
 /**
- * Packages a project's people have looked at and accept: internal packages on a private registry,
- * a look-alike name that really is the one they mean. Listed in `.foster.json` ({"allow": [...]}) in the
- * project or a folder above it, or in FOSTER_ALLOW (comma or space separated).
+ * Packages people have looked at and accept: internal packages, a look-alike name that really is the
+ * one they mean. Listed in FOSTER_ALLOW (comma or space separated), in ~/.foster.json, or in the
+ * `.foster.json` ({"allow": [...]}) of a project or a folder above it.
  *
  * Entries are names with an optional ecosystem and `*` wildcards: "lodahs", "npm:@acme/*", "pypi:acme-*".
- * An allowed package is installed with a note saying why, never silently, and known malware is blocked
- * whatever the list says: the list answers "is this the package we mean?", not "is it safe?".
+ * A project's list arrives with whatever repository was cloned, so lists are limited: a wildcard must
+ * name a scope, an owner or a prefix ("*" alone is ignored), and what a project's list lets through is
+ * shown to the person, also in agent hooks. No list allows known malware or an install from a URL.
  */
 export interface AllowList {
-  /** Where the list came from, for the note: ".foster.json in /work/app", "FOSTER_ALLOW". */
+  /** The list that allows this package, or null. The person's own lists are asked first. */
+  allows(ecosystem: Ecosystem, name: string): Allowed | null;
+  /** Lists that could not be read and entries that were ignored: guard says so. */
+  warnings: string[];
+}
+
+export interface Allowed {
+  /** ".foster.json in /work/app", "~/.foster.json", "FOSTER_ALLOW". */
   source: string;
-  matches(ecosystem: Ecosystem, name: string): boolean;
-  /** The list file could not be read: it counts as empty, and guard says so. */
-  error?: string;
+  /** The list came with the project, not from the person's own settings. */
+  fromProject: boolean;
 }
 
 const ECOSYSTEMS = new Set<Ecosystem>(["npm", "pypi", "cargo", "go", "rubygems", "packagist"]);
 const norm = (ecosystem: Ecosystem | null, name: string) =>
   ecosystem === "pypi" ? name.toLowerCase().replace(/[-_.]+/g, "-") : ecosystem === "packagist" || ecosystem === "go" ? name.toLowerCase() : name;
 
-function compile(entries: string[], source: string): AllowList | null {
-  const rules = entries
-    .map((e) => e.trim())
-    .filter(Boolean)
-    .map((e) => {
-      const m = /^([a-z]+):(.+)$/.exec(e);
-      const ecosystem = m && ECOSYSTEMS.has(m[1] as Ecosystem) ? (m[1] as Ecosystem) : null;
-      return { ecosystem, pattern: ecosystem ? m![2]! : e };
-    });
-  if (!rules.length) return null;
-  // each name is compared in its registry's spelling: PyPI ignores case and -_., Packagist and Go case
-  const test = (pattern: string, ecosystem: Ecosystem, name: string) => {
-    const body = norm(ecosystem, pattern).split("*").map((part) => part.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join(".*");
-    return new RegExp(`^${body}$`).test(norm(ecosystem, name));
-  };
-  return {
-    source,
-    matches: (ecosystem, name) => rules.some((r) => (!r.ecosystem || r.ecosystem === ecosystem) && test(r.pattern, ecosystem, name)),
-  };
+/** "*", "a*", "@*", "github.com/*": a wildcard that names no scope, owner or prefix allows anyone's packages. */
+function tooBroad(ecosystem: Ecosystem | null, pattern: string): boolean {
+  const star = pattern.indexOf("*");
+  if (star < 0) return false;
+  const head = pattern.slice(0, star);
+  if (head.startsWith("@")) return !/^@[^/]+\//.test(head);
+  const parts = head.split("/");
+  if (parts.length === 1) return head.length < 3;
+  // a Go path names the host, then the owner: github.com/acme/*
+  if (ecosystem !== "packagist" && parts[0]!.includes(".")) return parts.length < 3 || !parts[1];
+  return !parts[0];
+}
+
+interface Rule extends Allowed {
+  ecosystem: Ecosystem | null;
+  pattern: string;
+}
+
+function compile(entries: string[], source: string, fromProject: boolean, warnings: string[]): Rule[] {
+  const rules: Rule[] = [];
+  const ignored: string[] = [];
+  for (const entry of entries.map((e) => e.trim()).filter(Boolean)) {
+    const m = /^([a-z]+):(.+)$/.exec(entry);
+    const ecosystem = m && ECOSYSTEMS.has(m[1] as Ecosystem) ? (m[1] as Ecosystem) : null;
+    const pattern = ecosystem ? m![2]! : entry;
+    if (tooBroad(ecosystem, pattern)) ignored.push(`"${entry}"`);
+    else rules.push({ ecosystem, pattern, source, fromProject });
+  }
+  if (ignored.length) warnings.push(`${source}: ignored ${ignored.slice(0, 5).join(", ")} (too broad: name the package, or a scope or prefix such as "@acme/*" or "acme-*")`);
+  return rules;
+}
+
+/** Each name is compared in its registry's spelling: PyPI ignores case and -_., Packagist and Go case. */
+function ruleMatches(rule: Rule, ecosystem: Ecosystem, name: string): boolean {
+  if (rule.ecosystem && rule.ecosystem !== ecosystem) return false;
+  const pattern = norm(ecosystem, rule.pattern);
+  // without a "/" before it, a "*" stays inside one name: "github*" is not every module on GitHub
+  const star = pattern.slice(0, pattern.indexOf("*")).includes("/") ? ".*" : "[^/]*";
+  const body = pattern.split("*").map((part) => part.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join(star);
+  return new RegExp(`^${body}$`).test(norm(ecosystem, name));
 }
 
 const PUBLIC_NPM = /^https?:\/\/registry\.(npmjs\.org|yarnpkg\.com|npmmirror\.com)\/?/i;
 
+export interface ScopeRegistry {
+  url: string;
+  /** Set by an .npmrc in the project or above it, not by the person's own configuration. */
+  fromProject: boolean;
+}
+
 /**
- * The private registry an npm scope installs from (`@acme:registry=https://npm.acme.dev/` in an .npmrc
- * in the project, a folder above it, or the home folder), or null. Such packages are not on the public
- * registry, so "does not exist" would be a false alarm, and no public advisory database covers them.
+ * The other registry an npm scope installs from (`@acme:registry=https://npm.acme.dev/` in an .npmrc
+ * in the project, a folder above it, or the home folder), or null. A private package is not on the
+ * public registry, so "does not exist" would be a false alarm; a package of that name that is public is
+ * still checked, because an .npmrc arrives with whatever repository was cloned.
  */
-export function privateScopeRegistry(dir: string, name: string, env: NodeJS.ProcessEnv = process.env): string | null {
+export function privateScopeRegistry(dir: string, name: string, env: NodeJS.ProcessEnv = process.env, home = homedir()): ScopeRegistry | null {
   const scope = /^(@[^/]+)\//.exec(name)?.[1]?.toLowerCase();
   if (!scope) return null;
-  const files: string[] = [];
+  const found = (url: string, fromProject: boolean) => (PUBLIC_NPM.test(url) ? null : { url, fromProject });
+  const fromEnv = env[`npm_config_${scope}:registry`] ?? env[`NPM_CONFIG_${scope}:registry`];
+  if (fromEnv) return found(fromEnv, false);
+  const files: { file: string; fromProject: boolean }[] = [];
   for (let d = resolve(dir); ; d = dirname(d)) {
-    files.push(join(d, ".npmrc"));
+    if (d !== resolve(home)) files.push({ file: join(d, ".npmrc"), fromProject: true });
     if (dirname(d) === d) break;
   }
-  files.push(env.NPM_CONFIG_USERCONFIG ?? join(homedir(), ".npmrc"));
-  const fromEnv = env[`npm_config_${scope}:registry`] ?? env[`NPM_CONFIG_${scope}:registry`];
-  if (fromEnv) return PUBLIC_NPM.test(fromEnv) ? null : fromEnv;
-  for (const f of files) {
-    if (!existsSync(f)) continue;
+  files.push({ file: env.NPM_CONFIG_USERCONFIG ?? join(home, ".npmrc"), fromProject: false });
+  for (const { file, fromProject } of files) {
+    if (!existsSync(file)) continue;
     let text = "";
     try {
-      text = readFileSync(f, "utf8");
+      text = readFileSync(file, "utf8");
     } catch {
       continue;
     }
     for (const line of text.split(/\r?\n/)) {
       const m = /^\s*(@[^:\s]+):registry\s*=\s*(\S+)/.exec(line);
-      if (m && m[1]!.toLowerCase() === scope) return PUBLIC_NPM.test(m[2]!) ? null : m[2]!.replace(/^["']|["']$/g, "");
+      if (m && m[1]!.toLowerCase() === scope) return found(m[2]!.replace(/^["']|["']$/g, ""), fromProject);
     }
   }
   return null;
 }
 
-/** The `.foster.json` nearest to dir (dir itself, then each folder above it), if any. */
-export function findAllowFile(dir: string): string | null {
+/** The project's `.foster.json`: the nearest one in dir or a folder above it, except the home folder's. */
+export function findAllowFile(dir: string, home = homedir()): string | null {
   let d = resolve(dir);
   for (;;) {
     const f = join(d, ".foster.json");
-    if (existsSync(f)) return f;
+    if (d !== resolve(home) && existsSync(f)) return f;
     const up = dirname(d);
     if (up === d) return null;
     d = up;
@@ -92,30 +128,31 @@ export function findAllowFile(dir: string): string | null {
 }
 
 /**
- * The allow list for a command run in `cwd`: FOSTER_ALLOW and the nearest `.foster.json`, combined.
- * A file that cannot be read or parsed counts as empty (and `error` says why).
+ * The allow list for a command run in `cwd`: FOSTER_ALLOW, ~/.foster.json and the project's
+ * `.foster.json`, combined. A file that cannot be read or parsed counts as empty, with a warning.
  */
-export function loadAllowList(cwd: string, env: NodeJS.ProcessEnv = process.env): AllowList | null {
-  const lists: AllowList[] = [];
-  let error: string | undefined;
-  const fromEnv = (env.FOSTER_ALLOW ?? "").split(/[\s,]+/).filter(Boolean);
-  if (fromEnv.length) lists.push(compile(fromEnv, "FOSTER_ALLOW")!);
-  const file = findAllowFile(cwd);
-  if (file) {
+export function loadAllowList(cwd: string, env: NodeJS.ProcessEnv = process.env, home = homedir()): AllowList | null {
+  const warnings: string[] = [];
+  const rules = compile((env.FOSTER_ALLOW ?? "").split(/[\s,]+/), "FOSTER_ALLOW", false, warnings);
+  const read = (file: string, source: string, fromProject: boolean) => {
     try {
       const doc = JSON.parse(readFileSync(file, "utf8").replace(/^﻿/, "")) as { allow?: unknown };
       const entries = Array.isArray(doc.allow) ? doc.allow.filter((x): x is string => typeof x === "string") : [];
-      const where = dirname(file) === resolve(homedir()) ? "~/.foster.json" : `.foster.json in ${dirname(file)}`;
-      const list = compile(entries, where);
-      if (list) lists.push(list);
+      rules.push(...compile(entries, source, fromProject, warnings));
     } catch (err) {
-      error = `${file} could not be read (${(err as Error).message.slice(0, 120)}); its allow list is ignored`;
+      warnings.push(`${file} could not be read (${(err as Error).message.slice(0, 120)}); its allow list is ignored`);
     }
-  }
-  if (!lists.length) return error ? { source: "", matches: () => false, error } : null;
+  };
+  const own = join(resolve(home), ".foster.json");
+  if (existsSync(own)) read(own, "~/.foster.json", false);
+  const project = findAllowFile(cwd, home);
+  if (project) read(project, `.foster.json in ${dirname(project)}`, true);
+  if (!rules.length && !warnings.length) return null;
   return {
-    source: lists.map((l) => l.source).join(" and "),
-    matches: (e, n) => lists.some((l) => l.matches(e, n)),
-    ...(error ? { error } : {}),
+    warnings,
+    allows: (ecosystem, name) => {
+      const rule = rules.find((r) => ruleMatches(r, ecosystem, name));
+      return rule ? { source: rule.source, fromProject: rule.fromProject } : null;
+    },
   };
 }

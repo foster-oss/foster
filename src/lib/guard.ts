@@ -72,6 +72,8 @@ export interface PackageVerdict {
   unchecked?: boolean;
   /** Known malware: blocked whatever an allow list says. */
   malware?: boolean;
+  /** Let through, or partly unchecked, because of a file that came with the project (.foster.json, .npmrc). */
+  projectConfig?: boolean;
 }
 
 export interface GuardResult {
@@ -79,6 +81,8 @@ export interface GuardResult {
   verdicts: PackageVerdict[];
   /** One message suitable for showing to an agent or a person. */
   message: string;
+  /** What files in the project let through: shown to the person even when the install is allowed. */
+  projectNotes?: string[];
 }
 
 // ---------------------------------------------------------------- command parsing
@@ -1665,15 +1669,21 @@ async function checkLockfileInstall(
   check: Checker,
   exists: (e: Ecosystem, n: string) => Promise<boolean | null>,
   allow: AllowList | null = null,
-): Promise<{ verdict: PackageVerdict | null; count: number }> {
+): Promise<{ verdict: PackageVerdict | null; count: number; projectNote?: string }> {
   const { files, deps } = lockedDependencies(install);
   if (deps.length === 0) return { verdict: null, count: 0 };
+  // names an allow list covers are not suspects (malware is still looked up for every locked package);
+  // when the list came with the project, say which names it kept from being looked at
+  const waived = allow ? deps.filter((d) => lookAlike(d.ecosystem, d.name) && allow.allows(d.ecosystem, d.name)?.fromProject) : [];
+  const projectNote = waived.length
+    ? `${[...new Set(waived.map((d) => d.name))].slice(0, 5).join(", ")}: not checked as look-alike names because the project's .foster.json allows them (still checked for known malware).`
+    : undefined;
   const requested: RequestedPackage = { ecosystem: install.ecosystem, name: files.join(", "), spec: install.tool };
   const where = `${install.tool} (${files.join(", ")})`;
   let failed: string | null = null;
   const [hits, { squats, unchecked }] = await Promise.all([
     probe.lockfileMalware(deps).catch((err: Error) => ((failed = err.message), [] as LockedMalware[])),
-    lockfileSquats(allow ? deps.filter((d) => !allow.matches(d.ecosystem, d.name)) : deps, check, exists, probe),
+    lockfileSquats(allow ? deps.filter((d) => !allow.allows(d.ecosystem, d.name)) : deps, check, exists, probe),
   ]);
   const reasons: string[] = [];
   let decision: Decision = "allow";
@@ -1740,8 +1750,7 @@ export async function guardCommand(
 ): Promise<GuardResult> {
   const { cwd, allow: allowOption, ...probes } = options;
   const probe: GuardProbes = { ...LIVE_PROBES, ...probes };
-  const allowList = allowOption === undefined ? loadAllowList(cwd ?? process.cwd()) : allowOption;
-  const allow = allowList?.source ? allowList : null;
+  const allow = allowOption === undefined ? loadAllowList(cwd ?? process.cwd()) : allowOption;
   const parsed = parseCommand(line, cwd);
   const requested = [...parsed.packages];
   const lockfiles: LockfileInstall[] = [];
@@ -1776,11 +1785,11 @@ export async function guardCommand(
     const mod = await goModuleOf(r.name, exists);
     if (mod !== r.name) requested[i] = { ...r, name: mod };
   });
-  // npm scopes an .npmrc maps to a private registry are not looked up on the public one
+  // npm scopes an .npmrc maps to another registry: a private name there is not a missing package
   const privateOf = requested.map((r) => (r.ecosystem === "npm" && !r.remote && !r.unresolved ? privateScopeRegistry(r.dir ?? cwd ?? process.cwd(), r.name) : null));
   // 1. Which version each package would install: pinned, the range's best match, else the latest release.
   const resolved = await mapLimit(requested, width, async (r, i): Promise<{ version?: string; first?: CheckResult; error?: Error }> => {
-    if (r.remote || r.unresolved || r.version || privateOf[i]) return { version: r.version };
+    if (r.remote || r.unresolved || r.version) return { version: r.version };
     try {
       const first = await check(r.ecosystem, r.name);
       if (first.notFound) return { first };
@@ -1796,20 +1805,13 @@ export async function guardCommand(
   });
   // 2. One OSV request for all of them; the per-package checks below then find their answers cached.
   if (check === checkPackage) {
-    const deps = requested.flatMap((r, i) => (!r.remote && !r.unresolved && !privateOf[i] && resolved[i]!.version ? [{ ecosystem: r.ecosystem, name: r.name, version: resolved[i]!.version!, direct: true, source: "guard" }] : []));
+    const deps = requested.flatMap((r, i) => (!r.remote && !r.unresolved && resolved[i]!.version ? [{ ecosystem: r.ecosystem, name: r.name, version: resolved[i]!.version!, direct: true, source: "guard" }] : []));
     if (deps.length > 1) await queryBatch(deps).catch(() => undefined);
   }
   // 3. The checks themselves.
   const verdicts = await mapLimit(requested, width, async (r, i): Promise<PackageVerdict> => {
     if (r.remote) {
       return { requested: r, decision: "ask", reason: `${r.spec} is installed straight from a URL or git repository: no registry or advisory database covers it, so Foster cannot check it. Install it only from a source you trust.` };
-    }
-    // @acme/x from a private registry set in .npmrc: not on the public one, and no public database covers it
-    const privateRegistry = privateOf[i];
-    if (privateRegistry) {
-      const host = privateRegistry.replace(/^[a-z]+:\/\//i, "").replace(/\/.*$/, "");
-      const note = `${r.name} (npm) comes from ${host}, a private registry set in .npmrc: Foster checks public registries only.`;
-      return { requested: r, decision: "allow", reason: note, note };
     }
     if (r.unresolved) {
       return {
@@ -1827,6 +1829,16 @@ export async function guardCommand(
       if (result.notFound) extras.existsOnRegistry = await exists(r.ecosystem, r.name);
       // a name that does not exist is not anyone's family member
       if (extras.existsOnRegistry !== false) extras.lookAlike = await settleLookAlike(extras.lookAlike, r.ecosystem, r.name, probe);
+      const elsewhere = privateOf[i];
+      const host = elsewhere?.url.replace(/^[a-z]+:\/\//i, "").replace(/\/.*$/, "");
+      // @acme/x from another registry that the public one does not have: a private package. A report may
+      // still name it (removed malware, which a repository's .npmrc could serve from anywhere): ask OSV.
+      if (elsewhere && result.notFound && extras.existsOnRegistry !== true) {
+        const reports = await probe.malware(r.ecosystem, r.name).catch(() => [] as MalwareReport[]);
+        if (reports.length) return { ...verdictFor(r, result, { malware: reports, versionKnown: false }), requested: r };
+        const note = `${r.name} (npm) is not on the public registry; .npmrc fetches it from ${host}, which Foster cannot check.`;
+        return { requested: r, decision: "allow", reason: note, note, ...(elsewhere.fromProject ? { projectConfig: true } : {}) };
+      }
       if (!(result.notFound && extras.existsOnRegistry === false)) {
         extras.versionKnown = version !== undefined;
         // Both lookups fail open: a slow registry must not block an install.
@@ -1838,7 +1850,13 @@ export async function guardCommand(
         extras.installRisk = installRisk;
       }
       const shown = r.range && version ? { ...r, version } : r;
-      return { ...verdictFor(shown, result, extras), requested: r };
+      const verdict: PackageVerdict = { ...verdictFor(shown, result, extras), requested: r };
+      // a public name the project fetches from elsewhere: what was checked is the public package
+      if (elsewhere?.fromProject && verdict.decision === "allow") {
+        const note = `${r.name} (npm): Foster checked the public package, but the project's .npmrc fetches it from ${host}.`;
+        return { ...verdict, note: verdict.note ? `${verdict.note} ${note}` : note, projectConfig: true };
+      }
+      return verdict;
     } catch (err) {
       // Fail open: a network problem must not block development, but say so. Known malware is still
       // looked up on its own (OSV), so a package index that is down does not let it through.
@@ -1850,29 +1868,36 @@ export async function guardCommand(
   });
   let lockedCount = 0;
   const lockVerdicts = new Set<PackageVerdict>();
+  const lockNotes: string[] = [];
   for (const install of lockfiles) {
-    const { verdict, count } = await checkLockfileInstall(install, probe, check, exists, allow);
+    const { verdict, count, projectNote } = await checkLockfileInstall(install, probe, check, exists, allow);
     lockedCount += count;
+    if (projectNote) lockNotes.push(projectNote);
     if (verdict) {
       verdicts.push(verdict);
       lockVerdicts.add(verdict);
     }
   }
-  // what the project's people accepted: an allow list turns a question or a "does not exist" into a note,
-  // never known malware, and never silently
+  // what people accepted: an allow list turns a question or a "does not exist" into a note, never known
+  // malware or an install from a URL, and never silently
   if (allow) {
     for (const v of verdicts) {
-      if (v.decision === "allow" || v.malware || v.requested.unresolved || lockVerdicts.has(v)) continue;
-      if (!allow.matches(v.requested.ecosystem, v.requested.remote ? v.requested.spec : v.requested.name)) continue;
+      if (v.decision === "allow" || v.malware || v.requested.remote || v.requested.unresolved || lockVerdicts.has(v)) continue;
+      const by = allow.allows(v.requested.ecosystem, v.requested.name);
+      if (!by) continue;
       v.decision = "allow";
-      v.note = `${v.reason} Allowed by ${allow.source}.`;
+      v.note = `${v.reason} Allowed by ${by.source}.`;
+      if (by.fromProject) v.projectConfig = true;
     }
   }
   const decision = verdicts.reduce<Decision>((d, v) => (RANK[v.decision] > RANK[d] ? v.decision : d), "allow");
   const flagged = verdicts.filter((v) => v.decision !== "allow");
   const notChecked = verdicts.filter((v) => v.unchecked).length;
   const checked = [requested.length ? `${requested.length} package(s) checked` : "", lockedCount ? `${lockedCount} locked package(s) checked for known malware and look-alike names` : ""].filter(Boolean);
-  const notes = verdicts.filter((v) => v.decision === "allow" && v.note).map((v) => `- ${v.note}`);
+  const noted = verdicts.filter((v) => v.decision === "allow" && v.note);
+  const projectNotes = [...noted.filter((v) => v.projectConfig).map((v) => v.note!), ...lockNotes];
+  // what the project's own files let through comes first, so it is never cut off below
+  const notes = [...projectNotes, ...noted.filter((v) => !v.projectConfig).map((v) => v.note!)].map((n) => `- ${n}`);
   const head =
     flagged.length === 0
       ? checked.length
@@ -1886,9 +1911,9 @@ export async function guardCommand(
   const more = notes.length > MAX_NOTES ? `\n- …and ${notes.length - MAX_NOTES} more. \`npx foster-oss@latest scan --all\` lists them.` : "";
   // a person, not the agent, decides what a project accepts; and a false alarm is a bug worth hearing about
   const footer = flagged.some((v) => !v.malware) ? `\n${FALSE_ALARM}` : "";
-  const broken = allowList?.error ? `\nNote: ${allowList.error}.` : "";
+  const broken = (allow?.warnings ?? []).map((w) => `\nNote: ${w}.`).join("");
   const message = (notes.length ? `${head}\nNote (not blocking):\n${notes.slice(0, MAX_NOTES).join("\n")}${more}` : head) + footer + broken;
-  return { decision, verdicts, message };
+  return { decision, verdicts, message, ...(projectNotes.length ? { projectNotes } : {}) };
 }
 
 /**

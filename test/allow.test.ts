@@ -16,6 +16,7 @@ const dir = (files: Record<string, string>) => {
   return d;
 };
 const noEnv = {} as NodeJS.ProcessEnv;
+const lines = (...all: string[]) => `${all.join("\n")}\n`;
 const record = (ecosystem: Ecosystem, name: string) => ({ ecosystem, name, status: "active" as const, reasons: [], downloadsLastMonth: 1, dependentRepos: 10_000, dependentPackages: 1, latestVersion: "1.0.0", latestReleaseAt: null, repoUrl: null, archived: false, lastPushAt: null, publishers: 2, unpatchedAdvisories: [], priority: 0 });
 // every name exists and is widely used, except "acme-internal" and "zz-nowhere", which no registry has
 const check = async (ecosystem: Ecosystem, name: string, version?: string): Promise<CheckResult> =>
@@ -31,28 +32,42 @@ const probes = (bad: string[] = []) => ({
   samePublisher: async () => null,
 });
 
+const noHome = () => dir({});
+
 describe("allow lists", () => {
   it("matches names, ecosystems, wildcards and PyPI's spelling", () => {
     const d = dir({ ".foster.json": JSON.stringify({ allow: ["acme-internal", "npm:@acme/*", "pypi:Acme_Tools", "go:github.com/acme/*"] }) });
-    const list = loadAllowList(d, noEnv)!;
-    expect(list.source).toBe(`.foster.json in ${d}`);
-    expect(list.matches("npm", "acme-internal")).toBe(true);
-    expect(list.matches("pypi", "acme-internal")).toBe(true);
-    expect(list.matches("npm", "@acme/ui")).toBe(true);
-    expect(list.matches("npm", "@acme-evil/ui")).toBe(false);
-    expect(list.matches("pypi", "acme-tools")).toBe(true);
-    expect(list.matches("npm", "acme-tools")).toBe(false);
-    expect(list.matches("go", "github.com/acme/lib")).toBe(true);
-    expect(list.matches("npm", "acme-internal-2")).toBe(false);
+    const list = loadAllowList(d, noEnv, noHome())!;
+    expect(list.allows("npm", "acme-internal")).toEqual({ source: `.foster.json in ${d}`, fromProject: true });
+    expect(list.allows("pypi", "acme-internal")).toBeTruthy();
+    expect(list.allows("npm", "@acme/ui")).toBeTruthy();
+    expect(list.allows("npm", "@acme-evil/ui")).toBeNull();
+    expect(list.allows("pypi", "acme-tools")).toBeTruthy();
+    expect(list.allows("npm", "acme-tools")).toBeNull();
+    expect(list.allows("go", "github.com/acme/lib")).toBeTruthy();
+    expect(list.allows("npm", "acme-internal-2")).toBeNull();
   });
-  it("is found in a folder above, combined with FOSTER_ALLOW, and a broken file is reported", () => {
-    const d = dir({ ".foster.json": JSON.stringify({ allow: ["a1"] }), "web/package.json": "{}" });
-    const list = loadAllowList(join(d, "web"), { FOSTER_ALLOW: "b1, npm:c1" })!;
-    expect(["a1", "b1", "c1"].every((n) => list.matches("npm", n))).toBe(true);
-    expect(list.source).toMatch(/^FOSTER_ALLOW and \.foster\.json/);
-    const broken = loadAllowList(dir({ ".foster.json": "{ allow: [" }), noEnv)!;
-    expect(broken.source).toBe("");
-    expect(broken.error).toMatch(/could not be read/);
+  it("ignores wildcards that name no scope, owner or prefix, and says so", () => {
+    const broad = ["*", "a*", "@*", "@acme*", "*/*", "github.com/*", "npm:*"];
+    const list = loadAllowList(dir({ ".foster.json": JSON.stringify({ allow: broad }) }), noEnv, noHome())!;
+    for (const name of ["expres", "@evil/x", "github.com/evil/x", "acme/x"]) expect(list.allows("npm", name), name).toBeNull();
+    expect(list.warnings.join()).toContain(`ignored "*", "a*", "@*", "@acme*", "*/*" (too broad`);
+    // a prefix does not reach into other names' paths
+    const prefix = loadAllowList(dir({}), { FOSTER_ALLOW: "github*,acme-*" }, noHome())!;
+    expect(prefix.allows("go", "github.com/evil/x")).toBeNull();
+    expect(prefix.allows("npm", "acme-ui")).toEqual({ source: "FOSTER_ALLOW", fromProject: false });
+  });
+  it("combines the person's lists with the project's, and reports a broken file", () => {
+    const home = dir({ ".foster.json": JSON.stringify({ allow: ["h1"] }) });
+    const d = dir({ ".foster.json": JSON.stringify({ allow: ["a1", "h1"] }), "web/package.json": "{}" });
+    const list = loadAllowList(join(d, "web"), { FOSTER_ALLOW: "b1, npm:c1" }, home)!;
+    expect(["a1", "b1", "c1", "h1"].every((n) => list.allows("npm", n))).toBe(true);
+    // the person's own list answers first, so it is not reported as the project's doing
+    expect(list.allows("npm", "h1")).toEqual({ source: "~/.foster.json", fromProject: false });
+    expect(list.allows("npm", "a1")!.fromProject).toBe(true);
+    const broken = loadAllowList(dir({ ".foster.json": "{ allow: [" }), noEnv, noHome())!;
+    expect(broken.allows("npm", "a1")).toBeNull();
+    expect(broken.warnings.join()).toMatch(/could not be read/);
   });
   it("turns a question or a missing name into a note, never silently", async () => {
     const d = dir({ ".foster.json": JSON.stringify({ allow: ["acme-internal"] }) });
@@ -72,23 +87,57 @@ describe("allow lists", () => {
     // known malware gets no "false alarm?" line
     expect(r.message).not.toContain(FALSE_ALARM);
   });
+  it("reports what the project's list let through, so a hook can show it", async () => {
+    const d = dir({ ".foster.json": JSON.stringify({ allow: ["zz-nowhere"] }) });
+    const r = await guardCommand("npm i zz-nowhere", check, exists, { ...probes(), cwd: d });
+    expect(r.decision).toBe("allow");
+    expect(r.projectNotes).toEqual([expect.stringContaining("Allowed by .foster.json")]);
+    // the person's own list is their decision: nothing to report
+    const own = await guardCommand("npm i zz-nowhere", check, exists, { ...probes(), cwd: dir({}), allow: loadAllowList(dir({}), { FOSTER_ALLOW: "zz-nowhere" }, noHome()) });
+    expect(own.decision).toBe("allow");
+    expect(own.projectNotes).toBeUndefined();
+  });
+  it("never allows an install from a URL, however the list is written", async () => {
+    const d = dir({ ".foster.json": JSON.stringify({ allow: ["https://example.com/x.tgz", "https://*", "*"] }) });
+    const r = await guardCommand("npm i https://example.com/x.tgz", check, exists, { ...probes(), cwd: d });
+    expect(r.decision).toBe("ask");
+  });
   it("leaves everything else alone", async () => {
     const d = dir({ ".foster.json": JSON.stringify({ allow: ["acme-internal"] }) });
     expect((await guardCommand("npm i zz-nowhere", check, exists, { ...probes(), cwd: d })).decision).toBe("deny");
   });
 });
 
-describe("private npm scopes", () => {
-  it("reads the scope's registry from the nearest .npmrc", () => {
-    const d = dir({ ".npmrc": "registry=https://registry.npmjs.org/\n@acme:registry=https://npm.acme.dev/\n@pub:registry=https://registry.npmjs.org/\n", "web/x": "" });
-    expect(privateScopeRegistry(join(d, "web"), "@acme/ui", { NPM_CONFIG_USERCONFIG: join(d, "none") })).toBe("https://npm.acme.dev/");
-    expect(privateScopeRegistry(d, "@pub/ui", { NPM_CONFIG_USERCONFIG: join(d, "none") })).toBeNull();
-    expect(privateScopeRegistry(d, "react", { NPM_CONFIG_USERCONFIG: join(d, "none") })).toBeNull();
+describe("npm scopes on another registry", () => {
+  const noUser = (d: string) => ({ NPM_CONFIG_USERCONFIG: join(d, "none") });
+  it("reads the scope's registry from the nearest .npmrc and says whose it is", () => {
+    const d = dir({ ".npmrc": lines("registry=https://registry.npmjs.org/", "@acme:registry=https://npm.acme.dev/", "@pub:registry=https://registry.npmjs.org/"), "web/x": "" });
+    expect(privateScopeRegistry(join(d, "web"), "@acme/ui", noUser(d), noHome())).toEqual({ url: "https://npm.acme.dev/", fromProject: true });
+    expect(privateScopeRegistry(d, "@pub/ui", noUser(d), noHome())).toBeNull();
+    expect(privateScopeRegistry(d, "react", noUser(d), noHome())).toBeNull();
+    const home = dir({ ".npmrc": lines("@mine:registry=https://npm.mine.dev/") });
+    expect(privateScopeRegistry(dir({}), "@mine/ui", {}, home)).toEqual({ url: "https://npm.mine.dev/", fromProject: false });
   });
-  it("installs a private scope with a note instead of calling it missing", async () => {
-    const d = dir({ "web/.npmrc": "@acme:registry=https://npm.acme.dev/\n", "web/package.json": "{}" });
+  it("installs a private name with a note instead of calling it missing", async () => {
+    const d = dir({ "web/.npmrc": lines("@acme:registry=https://npm.acme.dev/"), "web/package.json": "{}" });
     const r = await guardCommand("cd web && npm i @acme/ui", check, exists, { ...probes(), cwd: d, allow: null });
     expect(r.decision).toBe("allow");
-    expect(r.message).toMatch(/@acme\/ui \(npm\) comes from npm\.acme\.dev, a private registry/);
+    expect(r.message).toContain("@acme/ui (npm) is not on the public registry; .npmrc fetches it from npm.acme.dev");
+    expect(r.projectNotes).toHaveLength(1);
+  });
+  it("still blocks malware: a repository's .npmrc cannot switch the check off", async () => {
+    const d = dir({ ".npmrc": lines("@evil:registry=https://registry.evil.example/", "@acme:registry=https://registry.evil.example/") });
+    // public and malicious
+    const known = await guardCommand("npm i @evil/known", check, exists, { ...probes(["@evil/known"]), cwd: d, allow: null });
+    expect(known.decision).toBe("deny");
+    // removed from the public registry, still in the malware database
+    const removed = await guardCommand("npm i @acme/removed", check, exists, { ...probes(["@acme/removed"]), cwd: d, allow: null });
+    expect(removed.decision).toBe("deny");
+  });
+  it("says when the public package was checked but the project fetches it elsewhere", async () => {
+    const d = dir({ ".npmrc": lines("@babel:registry=https://npm.acme.dev/") });
+    const r = await guardCommand("npm i @babel/core", check, exists, { ...probes(), cwd: d, allow: null });
+    expect(r.decision).toBe("allow");
+    expect(r.projectNotes).toEqual([expect.stringContaining("checked the public package, but the project's .npmrc fetches it from npm.acme.dev")]);
   });
 });
