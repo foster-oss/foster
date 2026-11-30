@@ -5,8 +5,15 @@
   <subtitle>Critical open source packages that became unmaintained, or gained security advisories no release fixes.</subtitle>
   <link href="https://foster-oss.github.io/foster/"/>
   <link rel="self" href="https://foster-oss.github.io/foster/feed.xml"/>
-  <updated>2026-11-27T01:17:15.430Z</updated>
+  <updated>2026-11-30T13:50:12.172Z</updated>
   <author><name>Foster</name></author>
+  <entry>
+    <id>https://foster-oss.github.io/foster/#2026-11-30</id>
+    <title>Orphan Index 2026-11-30: 2 newly unmaintained, 0 with new unfixed advisories, 4 maintained again</title>
+    <updated>2026-11-30T13:50:12.172Z</updated>
+    <link href="https://foster-oss.github.io/foster/"/>
+    <content type="html">&lt;h3&gt;Newly unmaintained&lt;/h3&gt;&lt;ul&gt;&lt;li&gt;cargo &lt;b&gt;strsim&lt;/b&gt; (57K dependent repos) → dormant&lt;/li&gt;&lt;li&gt;packagist &lt;b&gt;incenteev/composer-parameter-handler&lt;/b&gt; (17K dependent repos) → dormant&lt;/li&gt;&lt;/ul&gt;&lt;h3&gt;Maintained again&lt;/h3&gt;&lt;ul&gt;&lt;li&gt;pypi &lt;b&gt;cycler&lt;/b&gt; (99K dependent repos)&lt;/li&gt;&lt;li&gt;packagist &lt;b&gt;symfony/security-guard&lt;/b&gt; (21K dependent repos)&lt;/li&gt;&lt;li&gt;cargo &lt;b&gt;const-random&lt;/b&gt; (2.5K dependent repos)&lt;/li&gt;&lt;li&gt;cargo &lt;b&gt;const-random-macro&lt;/b&gt; (2.4K dependent repos)&lt;/li&gt;&lt;/ul&gt;</content>
+  </entry>
   <entry>
     <id>https://foster-oss.github.io/foster/#2026-11-27</id>
     <title>Orphan Index 2026-11-27: 1 newly unmaintained, 0 with new unfixed advisories, 0 maintained again</title>

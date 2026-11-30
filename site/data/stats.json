@@ -1,26 +1,26 @@
 {
-  "generatedAt": "2026-11-27T01:18:30.677Z",
+  "generatedAt": "2026-11-30T13:50:12.172Z",
   "totals": {
-    "packages": 5797,
-    "active": 4169,
+    "packages": 5796,
+    "active": 4170,
     "dormant": 1072,
-    "dead": 556,
+    "dead": 554,
     "unknown": 0,
-    "unmaintainedDownloadsPerMonth": 192389850811,
-    "deadDownloadsPerMonth": 58967942549,
-    "unmaintainedDependentRepos": 941224129,
-    "deadDependentRepos": 300346764,
+    "unmaintainedDownloadsPerMonth": 193536888704,
+    "deadDownloadsPerMonth": 59266217709,
+    "unmaintainedDependentRepos": 941174278,
+    "deadDependentRepos": 300250437,
     "unpatchedAdvisories": 40,
     "packagesWithUnpatchedAdvisories": 15,
     "orphanedWithUnpatchedAdvisories": 10,
-    "singlePublisherUnmaintained": 828,
-    "unmaintainedWithFunding": 523
+    "singlePublisherUnmaintained": 826,
+    "unmaintainedWithFunding": 522
   },
   "byEcosystem": {
     "cargo": {
       "packages": 813,
-      "active": 627,
-      "dormant": 116,
+      "active": 628,
+      "dormant": 115,
       "dead": 70,
       "unknown": 0
     },
@@ -34,13 +34,13 @@
     "packagist": {
       "packages": 548,
       "active": 433,
-      "dormant": 56,
-      "dead": 59,
+      "dormant": 57,
+      "dead": 58,
       "unknown": 0
     },
     "npm": {
-      "packages": 2295,
-      "active": 1586,
+      "packages": 2294,
+      "active": 1585,
       "dormant": 514,
       "dead": 195,
       "unknown": 0
@@ -48,14 +48,14 @@
     "rubygems": {
       "packages": 974,
       "active": 727,
-      "dormant": 169,
-      "dead": 78,
+      "dormant": 170,
+      "dead": 77,
       "unknown": 0
     },
     "pypi": {
       "packages": 522,
-      "active": 439,
-      "dormant": 49,
+      "active": 440,
+      "dormant": 48,
       "dead": 34,
       "unknown": 0
     }
@@ -65,7 +65,7 @@
       "ecosystem": "cargo",
       "name": "failure",
       "status": "dead",
-      "priority": 149.9,
+      "priority": 150,
       "downloadsLastMonth": null,
       "dependentRepos": 14385,
       "unpatched": [
@@ -130,7 +130,7 @@
       "name": "ip",
       "status": "dormant",
       "priority": 90.7,
-      "downloadsLastMonth": 38363445,
+      "downloadsLastMonth": 39129057,
       "dependentRepos": 2948597,
       "unpatched": [
         "GHSA-2p57-rm9w-gvfp"
@@ -140,8 +140,8 @@
       "ecosystem": "npm",
       "name": "extract-zip",
       "status": "dormant",
-      "priority": 80.6,
-      "downloadsLastMonth": 113353829,
+      "priority": 80.7,
+      "downloadsLastMonth": 120443151,
       "dependentRepos": 447828,
       "unpatched": [
         "GHSA-7pqw-9j4j-h8q3",
@@ -164,7 +164,7 @@
       "name": "fs.realpath",
       "status": "dead",
       "priority": 20.4,
-      "downloadsLastMonth": 540967123,
+      "downloadsLastMonth": 553058660,
       "dependentRepos": 5532257,
       "unpatched": []
     },
@@ -173,7 +173,7 @@
       "name": "utils-merge",
       "status": "dead",
       "priority": 20.2,
-      "downloadsLastMonth": 368531424,
+      "downloadsLastMonth": 373847783,
       "dependentRepos": 4948638,
       "unpatched": []
     },
@@ -209,7 +209,7 @@
       "name": "loose-envify",
       "status": "dead",
       "priority": 19.9,
-      "downloadsLastMonth": 668555395,
+      "downloadsLastMonth": 674158013,
       "dependentRepos": 3548702,
       "unpatched": []
     },
@@ -218,7 +218,7 @@
       "name": "for-in",
       "status": "dead",
       "priority": 19.8,
-      "downloadsLastMonth": 83504442,
+      "downloadsLastMonth": 82696819,
       "dependentRepos": 3955204,
       "unpatched": []
     },
@@ -227,8 +227,17 @@
       "name": "extglob",
       "status": "dead",
       "priority": 19.8,
-      "downloadsLastMonth": 52144402,
+      "downloadsLastMonth": 52962144,
       "dependentRepos": 3940381,
+      "unpatched": []
+    },
+    {
+      "ecosystem": "npm",
+      "name": "static-extend",
+      "status": "dead",
+      "priority": 19.8,
+      "downloadsLastMonth": 42783439,
+      "dependentRepos": 3781103,
       "unpatched": []
     },
     {
@@ -236,17 +245,8 @@
       "name": "css-loader",
       "status": "dead",
       "priority": 19.8,
-      "downloadsLastMonth": 152292416,
+      "downloadsLastMonth": 152758268,
       "dependentRepos": 2855781,
-      "unpatched": []
-    },
-    {
-      "ecosystem": "npm",
-      "name": "static-extend",
-      "status": "dead",
-      "priority": 19.7,
-      "downloadsLastMonth": 38611782,
-      "dependentRepos": 3781103,
       "unpatched": []
     },
     {
@@ -254,17 +254,17 @@
       "name": "cssesc",
       "status": "dead",
       "priority": 19.7,
-      "downloadsLastMonth": 478413284,
+      "downloadsLastMonth": 453275482,
       "dependentRepos": 3326249,
       "unpatched": []
     },
     {
       "ecosystem": "npm",
-      "name": "ansi-colors",
+      "name": "style-loader",
       "status": "dead",
       "priority": 19.7,
-      "downloadsLastMonth": 373905711,
-      "dependentRepos": 3150703,
+      "downloadsLastMonth": 116869565,
+      "dependentRepos": 2565362,
       "unpatched": []
     },
     {
@@ -272,7 +272,7 @@
       "name": "detect-libc",
       "status": "dead",
       "priority": 19.7,
-      "downloadsLastMonth": 1362798604,
+      "downloadsLastMonth": 1358770878,
       "dependentRepos": 2309281,
       "unpatched": []
     },
@@ -290,8 +290,17 @@
       "name": "code-point-at",
       "status": "dead",
       "priority": 19.6,
-      "downloadsLastMonth": 44055853,
+      "downloadsLastMonth": 42888329,
       "dependentRepos": 3327025,
+      "unpatched": []
+    },
+    {
+      "ecosystem": "npm",
+      "name": "ansi-colors",
+      "status": "dead",
+      "priority": 19.6,
+      "downloadsLastMonth": 362217445,
+      "dependentRepos": 3150703,
       "unpatched": []
     },
     {
@@ -299,7 +308,7 @@
       "name": "minizlib",
       "status": "dead",
       "priority": 19.6,
-      "downloadsLastMonth": 475480042,
+      "downloadsLastMonth": 456833705,
       "dependentRepos": 2883623,
       "unpatched": []
     },
@@ -308,17 +317,8 @@
       "name": "file-loader",
       "status": "dead",
       "priority": 19.6,
-      "downloadsLastMonth": 54414311,
+      "downloadsLastMonth": 52901435,
       "dependentRepos": 2867787,
-      "unpatched": []
-    },
-    {
-      "ecosystem": "npm",
-      "name": "style-loader",
-      "status": "dead",
-      "priority": 19.6,
-      "downloadsLastMonth": 98816690,
-      "dependentRepos": 2565362,
       "unpatched": []
     }
   ],
@@ -328,7 +328,7 @@
       "name": "fs.realpath",
       "status": "dead",
       "dependentRepos": 5532257,
-      "downloadsLastMonth": 540967123,
+      "downloadsLastMonth": 553058660,
       "funding": [
         "https://github.com/sponsors/isaacs"
       ],
@@ -339,7 +339,7 @@
       "name": "fill-range",
       "status": "dormant",
       "dependentRepos": 5461792,
-      "downloadsLastMonth": 937696501,
+      "downloadsLastMonth": 925276563,
       "funding": [
         "https://github.com/sponsors/jonschlinkert"
       ],
@@ -350,7 +350,7 @@
       "name": "to-regex-range",
       "status": "dormant",
       "dependentRepos": 5300496,
-      "downloadsLastMonth": 911127051,
+      "downloadsLastMonth": 928142684,
       "funding": [
         "https://github.com/sponsors/doowb",
         "https://github.com/sponsors/jonschlinkert"
@@ -362,7 +362,7 @@
       "name": "setprototypeof",
       "status": "dormant",
       "dependentRepos": 5068682,
-      "downloadsLastMonth": 817996195,
+      "downloadsLastMonth": 847073702,
       "funding": [
         "https://github.com/sponsors/wesleytodd"
       ],
@@ -373,7 +373,7 @@
       "name": "fast-deep-equal",
       "status": "dormant",
       "dependentRepos": 4968905,
-      "downloadsLastMonth": 1274576069,
+      "downloadsLastMonth": 1304106143,
       "funding": [
         "https://github.com/sponsors/epoberezkin",
         "https://tidelift.com/funding/github/npm/fast-deep-equal"
@@ -385,7 +385,7 @@
       "name": "fast-json-stable-stringify",
       "status": "dormant",
       "dependentRepos": 4957551,
-      "downloadsLastMonth": 889856510,
+      "downloadsLastMonth": 908145608,
       "funding": [
         "https://github.com/sponsors/epoberezkin",
         "https://tidelift.com/funding/github/npm/fast-json-stable-stringify"
@@ -397,7 +397,7 @@
       "name": "utils-merge",
       "status": "dead",
       "dependentRepos": 4948638,
-      "downloadsLastMonth": 368531424,
+      "downloadsLastMonth": 373847783,
       "funding": [
         "https://github.com/sponsors/jaredhanson"
       ],
@@ -408,7 +408,7 @@
       "name": "jsesc",
       "status": "dormant",
       "dependentRepos": 4543338,
-      "downloadsLastMonth": 1041223295,
+      "downloadsLastMonth": 1062353197,
       "funding": [
         "https://github.com/sponsors/mathiasbynens"
       ],
@@ -419,7 +419,7 @@
       "name": "convert-source-map",
       "status": "dormant",
       "dependentRepos": 4241143,
-      "downloadsLastMonth": 1284474934,
+      "downloadsLastMonth": 1272741689,
       "funding": [
         "https://github.com/sponsors/thlorenz",
         "paypal.me/thlorenz/25"
@@ -431,7 +431,7 @@
       "name": "cookie-signature",
       "status": "dormant",
       "dependentRepos": 4104495,
-      "downloadsLastMonth": 862539644,
+      "downloadsLastMonth": 862349558,
       "funding": [
         "https://github.com/sponsors/tj"
       ],
@@ -442,7 +442,7 @@
       "name": "array-flatten",
       "status": "dormant",
       "dependentRepos": 4097259,
-      "downloadsLastMonth": 305344567,
+      "downloadsLastMonth": 302082871,
       "funding": [
         "https://github.com/sponsors/blakeembrey"
       ],
@@ -453,7 +453,7 @@
       "name": "repeat-string",
       "status": "dormant",
       "dependentRepos": 4068394,
-      "downloadsLastMonth": 100570725,
+      "downloadsLastMonth": 101063570,
       "funding": [
         "https://github.com/sponsors/jonschlinkert"
       ],
@@ -464,7 +464,7 @@
       "name": "for-in",
       "status": "dead",
       "dependentRepos": 3955204,
-      "downloadsLastMonth": 83504442,
+      "downloadsLastMonth": 82696819,
       "funding": [
         "https://github.com/sponsors/jonschlinkert"
       ],
@@ -475,7 +475,7 @@
       "name": "repeat-element",
       "status": "dormant",
       "dependentRepos": 3941861,
-      "downloadsLastMonth": 44065745,
+      "downloadsLastMonth": 42916789,
       "funding": [
         "https://github.com/sponsors/jonschlinkert"
       ],
@@ -486,7 +486,7 @@
       "name": "chownr",
       "status": "dormant",
       "dependentRepos": 3832022,
-      "downloadsLastMonth": 658907191,
+      "downloadsLastMonth": 635342676,
       "funding": [
         "https://github.com/sponsors/isaacs"
       ],
@@ -497,7 +497,7 @@
       "name": "set-value",
       "status": "dormant",
       "dependentRepos": 3784516,
-      "downloadsLastMonth": 81122669,
+      "downloadsLastMonth": 76509184,
       "funding": [
         "https://github.com/sponsors/jonschlinkert",
         "https://github.com/sponsors/doowb"
@@ -531,7 +531,7 @@
       "name": "has-values",
       "status": "dormant",
       "dependentRepos": 3781356,
-      "downloadsLastMonth": 87877561,
+      "downloadsLastMonth": 87109508,
       "funding": [
         "https://github.com/sponsors/jonschlinkert"
       ],
@@ -553,7 +553,7 @@
       "name": "static-extend",
       "status": "dead",
       "dependentRepos": 3781103,
-      "downloadsLastMonth": 38611782,
+      "downloadsLastMonth": 42783439,
       "funding": [
         "https://github.com/sponsors/jonschlinkert"
       ],
@@ -564,7 +564,7 @@
       "name": "has-value",
       "status": "dormant",
       "dependentRepos": 3780978,
-      "downloadsLastMonth": 84912150,
+      "downloadsLastMonth": 88650653,
       "funding": [
         "https://github.com/sponsors/jonschlinkert"
       ],
@@ -575,7 +575,7 @@
       "name": "unset-value",
       "status": "dormant",
       "dependentRepos": 3780809,
-      "downloadsLastMonth": 42585849,
+      "downloadsLastMonth": 43245036,
       "funding": [
         "https://github.com/sponsors/jonschlinkert"
       ],
@@ -597,7 +597,7 @@
       "name": "use",
       "status": "dormant",
       "dependentRepos": 3780112,
-      "downloadsLastMonth": 41489572,
+      "downloadsLastMonth": 41968560,
       "funding": [
         "https://github.com/sponsors/jonschlinkert"
       ],
@@ -608,7 +608,7 @@
       "name": "fragment-cache",
       "status": "dormant",
       "dependentRepos": 3779677,
-      "downloadsLastMonth": 39265800,
+      "downloadsLastMonth": 40001602,
       "funding": [
         "https://github.com/sponsors/jonschlinkert"
       ],
@@ -619,7 +619,7 @@
       "name": "which-module",
       "status": "dormant",
       "dependentRepos": 3468922,
-      "downloadsLastMonth": 281540419,
+      "downloadsLastMonth": 284630059,
       "funding": [
         "https://github.com/sponsors/nexdrew"
       ],
@@ -630,7 +630,7 @@
       "name": "unicode-match-property-value-ecmascript",
       "status": "dormant",
       "dependentRepos": 3422854,
-      "downloadsLastMonth": 264689020,
+      "downloadsLastMonth": 262031164,
       "funding": [
         "https://github.com/sponsors/mathiasbynens"
       ],
@@ -641,7 +641,7 @@
       "name": "unicode-match-property-ecmascript",
       "status": "dormant",
       "dependentRepos": 3422853,
-      "downloadsLastMonth": 259351871,
+      "downloadsLastMonth": 250677878,
       "funding": [
         "https://github.com/sponsors/mathiasbynens"
       ],
@@ -652,7 +652,7 @@
       "name": "code-point-at",
       "status": "dead",
       "dependentRepos": 3327025,
-      "downloadsLastMonth": 44055853,
+      "downloadsLastMonth": 42888329,
       "funding": [
         "https://github.com/sponsors/sindresorhus",
         "https://opencollective.com/sindresorhus",

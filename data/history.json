@@ -1,5 +1,77 @@
 [
  {
+  "date": "2026-11-30T13:50:12.172Z",
+  "since": "2026-11-27T01:18:30.677Z",
+  "newlyUnmaintained": [
+   {
+    "ecosystem": "cargo",
+    "name": "strsim",
+    "status": "dormant",
+    "dependentRepos": 57144,
+    "downloadsLastMonth": null,
+    "from": "active",
+    "reasons": [
+     "no release for 2.7 years",
+     "no push for 12 months"
+    ]
+   },
+   {
+    "ecosystem": "packagist",
+    "name": "incenteev/composer-parameter-handler",
+    "status": "dormant",
+    "dependentRepos": 17247,
+    "downloadsLastMonth": null,
+    "from": "active",
+    "reasons": [
+     "no release for 12 months",
+     "no push for 12 months"
+    ]
+   }
+  ],
+  "recovered": [
+   {
+    "ecosystem": "pypi",
+    "name": "cycler",
+    "status": "active",
+    "dependentRepos": 98815,
+    "downloadsLastMonth": 178265413,
+    "from": "dormant"
+   },
+   {
+    "ecosystem": "packagist",
+    "name": "symfony/security-guard",
+    "status": "active",
+    "dependentRepos": 20552,
+    "downloadsLastMonth": null,
+    "from": "dead"
+   },
+   {
+    "ecosystem": "cargo",
+    "name": "const-random",
+    "status": "active",
+    "dependentRepos": 2463,
+    "downloadsLastMonth": null,
+    "from": "dead"
+   },
+   {
+    "ecosystem": "cargo",
+    "name": "const-random-macro",
+    "status": "active",
+    "dependentRepos": 2412,
+    "downloadsLastMonth": null,
+    "from": "dead"
+   }
+  ],
+  "newUnfixed": [],
+  "resolvedUnfixed": [],
+  "counts": {
+   "newlyUnmaintained": 2,
+   "recovered": 4,
+   "newUnfixed": 0,
+   "resolvedUnfixed": 0
+  }
+ },
+ {
   "date": "2026-11-27T01:17:15.430Z",
   "since": "2026-11-26T00:22:31.487Z",
   "newlyUnmaintained": [
