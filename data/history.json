@@ -1,5 +1,279 @@
 [
  {
+  "date": "2026-12-07T13:38:09.602Z",
+  "since": "2026-11-30T13:50:12.172Z",
+  "newlyUnmaintained": [
+   {
+    "ecosystem": "npm",
+    "name": "xmlbuilder",
+    "status": "dead",
+    "dependentRepos": 1052988,
+    "downloadsLastMonth": 554118961,
+    "from": "active",
+    "reasons": [
+     "1 issue(s)/PR(s) opened in the past year, none closed or merged",
+     "last push 12 months ago"
+    ]
+   },
+   {
+    "ecosystem": "npm",
+    "name": "crypto-browserify",
+    "status": "dormant",
+    "dependentRepos": 646495,
+    "downloadsLastMonth": 56487851,
+    "from": "active",
+    "reasons": [
+     "no release for 2.1 years",
+     "no push for 12 months"
+    ]
+   },
+   {
+    "ecosystem": "cargo",
+    "name": "hermit-abi",
+    "status": "dead",
+    "dependentRepos": 76231,
+    "downloadsLastMonth": null,
+    "from": "active",
+    "reasons": [
+     "source repository is archived"
+    ]
+   },
+   {
+    "ecosystem": "packagist",
+    "name": "jms/metadata",
+    "status": "dormant",
+    "dependentRepos": 21820,
+    "downloadsLastMonth": null,
+    "from": "active",
+    "reasons": [
+     "no release for 12 months",
+     "no push for 12 months"
+    ]
+   },
+   {
+    "ecosystem": "go",
+    "name": "gopkg.in/gemnasium/logrus-airbrake-hook.v2",
+    "status": "dead",
+    "dependentRepos": 21272,
+    "downloadsLastMonth": null,
+    "from": "active",
+    "reasons": [
+     "1 issue(s)/PR(s) opened in the past year, none closed or merged",
+     "last push 12 months ago"
+    ]
+   },
+   {
+    "ecosystem": "go",
+    "name": "github.com/bshuster-repo/logrus-logstash-hook",
+    "status": "dormant",
+    "dependentRepos": 15896,
+    "downloadsLastMonth": null,
+    "from": "active",
+    "reasons": [
+     "no release for 4.1 years",
+     "no push for 12 months"
+    ]
+   },
+   {
+    "ecosystem": "go",
+    "name": "github.com/sagikazarmark/crypt",
+    "status": "dormant",
+    "dependentRepos": 15581,
+    "downloadsLastMonth": null,
+    "from": "active",
+    "reasons": [
+     "no release for 15 months",
+     "no push for 12 months"
+    ]
+   },
+   {
+    "ecosystem": "cargo",
+    "name": "concurrent-queue",
+    "status": "dormant",
+    "dependentRepos": 12062,
+    "downloadsLastMonth": null,
+    "from": "active",
+    "reasons": [
+     "no release for 2.6 years",
+     "no push for 12 months"
+    ]
+   },
+   {
+    "ecosystem": "packagist",
+    "name": "symfony-cmf/routing",
+    "status": "dormant",
+    "dependentRepos": 5599,
+    "downloadsLastMonth": null,
+    "from": "active",
+    "reasons": [
+     "no release for 12 months",
+     "no push for 12 months"
+    ]
+   },
+   {
+    "ecosystem": "rubygems",
+    "name": "graphql-client",
+    "status": "dead",
+    "dependentRepos": 1113,
+    "downloadsLastMonth": null,
+    "from": "active",
+    "reasons": [
+     "9 issue(s)/PR(s) opened in the past year, none closed or merged",
+     "last push 12 months ago"
+    ]
+   },
+   {
+    "ecosystem": "rubygems",
+    "name": "knapsack",
+    "status": "dormant",
+    "dependentRepos": 1054,
+    "downloadsLastMonth": null,
+    "from": "active",
+    "reasons": [
+     "no release for 5.3 years",
+     "no push for 12 months"
+    ]
+   }
+  ],
+  "recovered": [
+   {
+    "ecosystem": "npm",
+    "name": "regex-parser",
+    "status": "active",
+    "dependentRepos": 1507825,
+    "downloadsLastMonth": 45100218,
+    "from": "dormant"
+   },
+   {
+    "ecosystem": "npm",
+    "name": "type-detect",
+    "status": "active",
+    "dependentRepos": 1341557,
+    "downloadsLastMonth": 346027727,
+    "from": "dead"
+   },
+   {
+    "ecosystem": "npm",
+    "name": "napi-build-utils",
+    "status": "active",
+    "dependentRepos": 218199,
+    "downloadsLastMonth": 131556136,
+    "from": "dormant"
+   },
+   {
+    "ecosystem": "cargo",
+    "name": "byteorder",
+    "status": "active",
+    "dependentRepos": 69261,
+    "downloadsLastMonth": null,
+    "from": "dormant"
+   },
+   {
+    "ecosystem": "pypi",
+    "name": "inflection",
+    "status": "active",
+    "dependentRepos": 28705,
+    "downloadsLastMonth": 41161675,
+    "from": "dead"
+   },
+   {
+    "ecosystem": "rubygems",
+    "name": "fourflusher",
+    "status": "active",
+    "dependentRepos": 26362,
+    "downloadsLastMonth": null,
+    "from": "dormant"
+   },
+   {
+    "ecosystem": "rubygems",
+    "name": "redis-namespace",
+    "status": "active",
+    "dependentRepos": 21146,
+    "downloadsLastMonth": null,
+    "from": "dormant"
+   },
+   {
+    "ecosystem": "rubygems",
+    "name": "faraday-patron",
+    "status": "active",
+    "dependentRepos": 20003,
+    "downloadsLastMonth": null,
+    "from": "dormant"
+   },
+   {
+    "ecosystem": "cargo",
+    "name": "io-lifetimes",
+    "status": "active",
+    "dependentRepos": 16405,
+    "downloadsLastMonth": null,
+    "from": "dead"
+   },
+   {
+    "ecosystem": "go",
+    "name": "github.com/lyft/protoc-gen-star",
+    "status": "active",
+    "dependentRepos": 14474,
+    "downloadsLastMonth": null,
+    "from": "dead"
+   },
+   {
+    "ecosystem": "pypi",
+    "name": "google-crc32c",
+    "status": "active",
+    "dependentRepos": 8602,
+    "downloadsLastMonth": 169274151,
+    "from": "dead"
+   },
+   {
+    "ecosystem": "rubygems",
+    "name": "cucumber-wire",
+    "status": "active",
+    "dependentRepos": 7303,
+    "downloadsLastMonth": null,
+    "from": "dormant"
+   },
+   {
+    "ecosystem": "pypi",
+    "name": "humanfriendly",
+    "status": "active",
+    "dependentRepos": 5474,
+    "downloadsLastMonth": 48718174,
+    "from": "dormant"
+   },
+   {
+    "ecosystem": "cargo",
+    "name": "os_pipe",
+    "status": "active",
+    "dependentRepos": 2553,
+    "downloadsLastMonth": null,
+    "from": "dormant"
+   }
+  ],
+  "newUnfixed": [
+   {
+    "ecosystem": "go",
+    "name": "github.com/docker/docker",
+    "status": "active",
+    "dependentRepos": 40103,
+    "downloadsLastMonth": null,
+    "advisories": [
+     {
+      "id": "GHSA-6m9p-4h64-m6vh",
+      "severity": "MODERATE",
+      "title": "Moby allows unprivileged local users to inject frames into encrypted Swarm overlay networks"
+     }
+    ]
+   }
+  ],
+  "resolvedUnfixed": [],
+  "counts": {
+   "newlyUnmaintained": 11,
+   "recovered": 14,
+   "newUnfixed": 1,
+   "resolvedUnfixed": 0
+  }
+ },
+ {
   "date": "2026-11-30T13:50:12.172Z",
   "since": "2026-11-27T01:18:30.677Z",
   "newlyUnmaintained": [
