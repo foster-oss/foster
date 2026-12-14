@@ -1,5 +1,241 @@
 [
  {
+  "date": "2026-12-14T19:27:04.003Z",
+  "since": "2026-12-07T13:38:09.602Z",
+  "newlyUnmaintained": [
+   {
+    "ecosystem": "npm",
+    "name": "regexp.prototype.flags",
+    "status": "dormant",
+    "dependentRepos": 2663940,
+    "downloadsLastMonth": 561394067,
+    "from": "active",
+    "reasons": [
+     "no release for 24 months",
+     "no push for 12 months"
+    ]
+   },
+   {
+    "ecosystem": "npm",
+    "name": "language-subtag-registry",
+    "status": "dormant",
+    "dependentRepos": 845226,
+    "downloadsLastMonth": 275831877,
+    "from": "active",
+    "reasons": [
+     "no release for 12 months",
+     "no push for 12 months"
+    ]
+   },
+   {
+    "ecosystem": "packagist",
+    "name": "doctrine/annotations",
+    "status": "dormant",
+    "dependentRepos": 139145,
+    "downloadsLastMonth": null,
+    "from": "active",
+    "reasons": [
+     "no release for 2.3 years",
+     "no push for 12 months"
+    ]
+   },
+   {
+    "ecosystem": "rubygems",
+    "name": "active_model_serializers",
+    "status": "dormant",
+    "dependentRepos": 30777,
+    "downloadsLastMonth": null,
+    "from": "active",
+    "reasons": [
+     "no release for 12 months",
+     "no push for 12 months"
+    ]
+   },
+   {
+    "ecosystem": "go",
+    "name": "github.com/morikuni/aec",
+    "status": "dead",
+    "dependentRepos": 27240,
+    "downloadsLastMonth": null,
+    "from": "active",
+    "reasons": [
+     "5 issue(s)/PR(s) opened in the past year, none closed or merged",
+     "last push 12 months ago"
+    ]
+   },
+   {
+    "ecosystem": "go",
+    "name": "github.com/gobuffalo/genny",
+    "status": "dormant",
+    "dependentRepos": 17990,
+    "downloadsLastMonth": null,
+    "from": "active",
+    "reasons": [
+     "no release for 7.0 years",
+     "no push for 12 months"
+    ]
+   },
+   {
+    "ecosystem": "rubygems",
+    "name": "omniauth-rails_csrf_protection",
+    "status": "dormant",
+    "dependentRepos": 4087,
+    "downloadsLastMonth": null,
+    "from": "active",
+    "reasons": [
+     "no release for 12 months",
+     "no push for 12 months"
+    ]
+   },
+   {
+    "ecosystem": "cargo",
+    "name": "shell-words",
+    "status": "dormant",
+    "dependentRepos": 2741,
+    "downloadsLastMonth": null,
+    "from": "active",
+    "reasons": [
+     "no release for 12 months",
+     "no push for 12 months"
+    ]
+   },
+   {
+    "ecosystem": "packagist",
+    "name": "php-http/curl-client",
+    "status": "dormant",
+    "dependentRepos": 1846,
+    "downloadsLastMonth": null,
+    "from": "active",
+    "reasons": [
+     "no release for 12 months",
+     "no push for 12 months"
+    ]
+   },
+   {
+    "ecosystem": "packagist",
+    "name": "php-http/multipart-stream-builder",
+    "status": "dormant",
+    "dependentRepos": 1273,
+    "downloadsLastMonth": null,
+    "from": "active",
+    "reasons": [
+     "no release for 2.3 years",
+     "no push for 12 months"
+    ]
+   },
+   {
+    "ecosystem": "rubygems",
+    "name": "bootboot",
+    "status": "dormant",
+    "dependentRepos": 1,
+    "downloadsLastMonth": null,
+    "from": "active",
+    "reasons": [
+     "no release for 3.9 years",
+     "no push for 12 months"
+    ]
+   }
+  ],
+  "recovered": [
+   {
+    "ecosystem": "npm",
+    "name": "clean-css",
+    "status": "active",
+    "dependentRepos": 2829869,
+    "downloadsLastMonth": 116023423,
+    "from": "dormant"
+   },
+   {
+    "ecosystem": "npm",
+    "name": "@sinonjs/commons",
+    "status": "active",
+    "dependentRepos": 1806144,
+    "downloadsLastMonth": 314697475,
+    "from": "dormant"
+   },
+   {
+    "ecosystem": "npm",
+    "name": "clsx",
+    "status": "active",
+    "dependentRepos": 548105,
+    "downloadsLastMonth": 744583448,
+    "from": "dormant"
+   },
+   {
+    "ecosystem": "npm",
+    "name": "sirv",
+    "status": "active",
+    "dependentRepos": 164936,
+    "downloadsLastMonth": 258305847,
+    "from": "dormant"
+   },
+   {
+    "ecosystem": "cargo",
+    "name": "heck",
+    "status": "active",
+    "dependentRepos": 48472,
+    "downloadsLastMonth": null,
+    "from": "dead"
+   },
+   {
+    "ecosystem": "cargo",
+    "name": "same-file",
+    "status": "active",
+    "dependentRepos": 36226,
+    "downloadsLastMonth": null,
+    "from": "dormant"
+   },
+   {
+    "ecosystem": "rubygems",
+    "name": "jmespath",
+    "status": "active",
+    "dependentRepos": 36181,
+    "downloadsLastMonth": null,
+    "from": "dead"
+   },
+   {
+    "ecosystem": "go",
+    "name": "github.com/go-errors/errors",
+    "status": "active",
+    "dependentRepos": 23102,
+    "downloadsLastMonth": null,
+    "from": "dormant"
+   },
+   {
+    "ecosystem": "cargo",
+    "name": "sync_wrapper",
+    "status": "active",
+    "dependentRepos": 7051,
+    "downloadsLastMonth": null,
+    "from": "dormant"
+   },
+   {
+    "ecosystem": "cargo",
+    "name": "multer",
+    "status": "active",
+    "dependentRepos": 3005,
+    "downloadsLastMonth": null,
+    "from": "dead"
+   },
+   {
+    "ecosystem": "rubygems",
+    "name": "license_finder",
+    "status": "active",
+    "dependentRepos": 1171,
+    "downloadsLastMonth": null,
+    "from": "dormant"
+   }
+  ],
+  "newUnfixed": [],
+  "resolvedUnfixed": [],
+  "counts": {
+   "newlyUnmaintained": 11,
+   "recovered": 11,
+   "newUnfixed": 0,
+   "resolvedUnfixed": 0
+  }
+ },
+ {
   "date": "2026-12-07T13:38:09.602Z",
   "since": "2026-11-30T13:50:12.172Z",
   "newlyUnmaintained": [

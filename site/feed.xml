@@ -5,8 +5,15 @@
   <subtitle>Critical open source packages that became unmaintained, or gained security advisories no release fixes.</subtitle>
   <link href="https://foster-oss.github.io/foster/"/>
   <link rel="self" href="https://foster-oss.github.io/foster/feed.xml"/>
-  <updated>2026-12-07T13:38:09.602Z</updated>
+  <updated>2026-12-14T19:27:04.003Z</updated>
   <author><name>Foster</name></author>
+  <entry>
+    <id>https://foster-oss.github.io/foster/#2026-12-14</id>
+    <title>Orphan Index 2026-12-14: 11 newly unmaintained, 0 with new unfixed advisories, 11 maintained again</title>
+    <updated>2026-12-14T19:27:04.003Z</updated>
+    <link href="https://foster-oss.github.io/foster/"/>
+    <content type="html">&lt;h3&gt;Newly unmaintained&lt;/h3&gt;&lt;ul&gt;&lt;li&gt;npm &lt;b&gt;regexp.prototype.flags&lt;/b&gt; (2.7M dependent repos) → dormant&lt;/li&gt;&lt;li&gt;npm &lt;b&gt;language-subtag-registry&lt;/b&gt; (845K dependent repos) → dormant&lt;/li&gt;&lt;li&gt;packagist &lt;b&gt;doctrine/annotations&lt;/b&gt; (139K dependent repos) → dormant&lt;/li&gt;&lt;li&gt;rubygems &lt;b&gt;active_model_serializers&lt;/b&gt; (31K dependent repos) → dormant&lt;/li&gt;&lt;li&gt;go &lt;b&gt;github.com/morikuni/aec&lt;/b&gt; (27K dependent repos) → dead&lt;/li&gt;&lt;li&gt;go &lt;b&gt;github.com/gobuffalo/genny&lt;/b&gt; (18K dependent repos) → dormant&lt;/li&gt;&lt;li&gt;rubygems &lt;b&gt;omniauth-rails_csrf_protection&lt;/b&gt; (4.1K dependent repos) → dormant&lt;/li&gt;&lt;li&gt;cargo &lt;b&gt;shell-words&lt;/b&gt; (2.7K dependent repos) → dormant&lt;/li&gt;&lt;li&gt;packagist &lt;b&gt;php-http/curl-client&lt;/b&gt; (1.8K dependent repos) → dormant&lt;/li&gt;&lt;li&gt;packagist &lt;b&gt;php-http/multipart-stream-builder&lt;/b&gt; (1.3K dependent repos) → dormant&lt;/li&gt;&lt;li&gt;rubygems &lt;b&gt;bootboot&lt;/b&gt; (1 dependent repos) → dormant&lt;/li&gt;&lt;/ul&gt;&lt;h3&gt;Maintained again&lt;/h3&gt;&lt;ul&gt;&lt;li&gt;npm &lt;b&gt;clean-css&lt;/b&gt; (2.8M dependent repos)&lt;/li&gt;&lt;li&gt;npm &lt;b&gt;@sinonjs/commons&lt;/b&gt; (1.8M dependent repos)&lt;/li&gt;&lt;li&gt;npm &lt;b&gt;clsx&lt;/b&gt; (548K dependent repos)&lt;/li&gt;&lt;li&gt;npm &lt;b&gt;sirv&lt;/b&gt; (165K dependent repos)&lt;/li&gt;&lt;li&gt;cargo &lt;b&gt;heck&lt;/b&gt; (48K dependent repos)&lt;/li&gt;&lt;li&gt;cargo &lt;b&gt;same-file&lt;/b&gt; (36K dependent repos)&lt;/li&gt;&lt;li&gt;rubygems &lt;b&gt;jmespath&lt;/b&gt; (36K dependent repos)&lt;/li&gt;&lt;li&gt;go &lt;b&gt;github.com/go-errors/errors&lt;/b&gt; (23K dependent repos)&lt;/li&gt;&lt;li&gt;cargo &lt;b&gt;sync_wrapper&lt;/b&gt; (7.1K dependent repos)&lt;/li&gt;&lt;li&gt;cargo &lt;b&gt;multer&lt;/b&gt; (3K dependent repos)&lt;/li&gt;&lt;li&gt;rubygems &lt;b&gt;license_finder&lt;/b&gt; (1.2K dependent repos)&lt;/li&gt;&lt;/ul&gt;</content>
+  </entry>
   <entry>
     <id>https://foster-oss.github.io/foster/#2026-12-07</id>
     <title>Orphan Index 2026-12-07: 11 newly unmaintained, 1 with new unfixed advisories, 14 maintained again</title>
