@@ -29,9 +29,9 @@ export interface Allowed {
   fromProject: boolean;
 }
 
-/** A name in its registry's spelling: PyPI ignores case and -_., Packagist and Go case. */
+/** A name in its registry's spelling: PyPI ignores case and -_., Packagist, Go and NuGet ignore case. */
 export const normalizeName = (ecosystem: Ecosystem | null, name: string) =>
-  ecosystem === "pypi" ? name.toLowerCase().replace(/[-_.]+/g, "-") : ecosystem === "packagist" || ecosystem === "go" ? name.toLowerCase() : name;
+  ecosystem === "pypi" ? name.toLowerCase().replace(/[-_.]+/g, "-") : ecosystem === "packagist" || ecosystem === "go" || ecosystem === "nuget" ? name.toLowerCase() : name;
 
 /** "*", "a*", "@*", "github.com/*": a wildcard that names no scope, owner or prefix allows anyone's packages. */
 function tooBroad(ecosystem: Ecosystem | null, pattern: string): boolean {
@@ -72,7 +72,7 @@ function compile(entries: string[], source: string, fromProject: boolean, warnin
   return rules;
 }
 
-/** Each name is compared in its registry's spelling: PyPI ignores case and -_., Packagist and Go case. */
+/** Each name is compared in its registry's spelling. */
 function ruleMatches(rule: Rule, ecosystem: Ecosystem, name: string): boolean {
   if (rule.ecosystem && rule.ecosystem !== ecosystem) return false;
   const pattern = normalizeName(ecosystem, rule.pattern);

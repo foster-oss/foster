@@ -24,7 +24,7 @@ export function createMcpServer(): McpServer {
     {
       title: "Check a package before depending on it",
       description:
-        "Check whether a package (npm, PyPI, Cargo, Go, RubyGems, Packagist or Maven) is still maintained, whether it has vulnerabilities with no fix, " +
+        "Check whether a package (npm, PyPI, Cargo, Go, RubyGems, Packagist, Maven or NuGet) is still maintained, whether it has vulnerabilities with no fix, " +
         "and whether a published drop-in security patch exists (from Foster or providers like Keep LTS). Call this before adding a new dependency.",
       inputSchema: {
         name: z.string().min(1).max(214).describe("Package name, e.g. 'ip', '@scope/name', or 'group:artifact' for Maven"),
@@ -64,7 +64,7 @@ export function createMcpServer(): McpServer {
     {
       title: "Scan a project for orphaned dependencies",
       description:
-        "Scan the lockfiles in a directory (npm, pnpm, yarn, uv, poetry, pipenv, requirements.txt, Cargo.lock, go.mod, Gemfile.lock, composer.lock, gradle.lockfile) " +
+        "Scan the lockfiles in a directory (npm, pnpm, yarn, uv, poetry, pipenv, requirements.txt, Cargo.lock, go.mod, Gemfile.lock, composer.lock, gradle.lockfile, packages.lock.json) " +
         "and report dependencies that are unmaintained, vulnerable with no fix, or have a drop-in security patch.",
       inputSchema: {
         path: z.string().describe("Absolute path of the project directory"),

@@ -6,7 +6,7 @@ Thanks for helping. The most valuable contributions, in order:
    and comment. Careful reviews are how people become reviewers (see GOVERNANCE.md).
 2. **Write a patch** for a package in the adoption queue ([patches/README.md](patches/README.md)).
 3. **Nominate a package** with the issue template.
-4. **Improve the CLI**: more lockfile formats, more ecosystems (NuGet, Hex, Pub…),
+4. **Improve the CLI**: more lockfile formats, more ecosystems (Hex, Pub…),
    `fix` support for Python.
 5. **Correct the index**: if a package is wrongly marked dead or dormant, open an issue with evidence.
    Better rules in `classify.ts` are welcome, with tests.

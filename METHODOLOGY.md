@@ -6,7 +6,7 @@ this document must change whenever that code does.
 
 ## Which packages
 
-The index covers the **ecosyste.ms critical set** for npm, PyPI, crates.io (Cargo), the Go module proxy, RubyGems, Packagist and Maven Central: the top packages per registry
+The index covers the **ecosyste.ms critical set** for npm, PyPI, crates.io (Cargo), the Go module proxy, RubyGems, Packagist, Maven Central and nuget.org: the top packages per registry
 by a blend of downloads and dependent repositories (2,295 npm + 522 PyPI packages in November 2026).
 `foster-oss scan` also looks up, live, any package in your lockfile that has a vulnerability with no
 fixed version, even if it is not in the critical set.
@@ -80,7 +80,8 @@ overlap between packages (one repository depending on 50 orphaned packages count
 
 ## Known limitations
 
-- Seven ecosystems so far (npm, PyPI, Cargo, Go, RubyGems, Packagist, Maven); NuGet and others are not covered yet.
+- NuGet package IDs are case-insensitive. A `packages.lock.json` does not identify the feed that supplied
+  a package, so a private package can share a name and version with a public one on nuget.org.
 - Java: Maven Central only, not Google's or a company's own repository. A package that lives on under another name
   (`bcprov-jdk15on`) can look active, because its repository is.
 - Only the critical set is classified in bulk; long-tail packages are looked up on demand.

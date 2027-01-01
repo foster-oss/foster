@@ -9,6 +9,7 @@
     { "type": "library", "name": "log4j-core", "purl": "pkg:maven/org.apache.logging.log4j/log4j-core@2.14.1?type=jar" },
     { "type": "library", "name": "jackson-databind", "purl": "pkg:maven/com.fasterxml.jackson.core/jackson-databind" },
     { "type": "library", "name": "Newtonsoft.Json", "purl": "pkg:nuget/Newtonsoft.Json@12.0.1" },
+    { "type": "library", "name": "jason", "purl": "pkg:hex/jason@1.4.4" },
     { "type": "library", "name": "nested-parent", "purl": "pkg:gem/rack@2.2.8", "components": [
       { "type": "library", "name": "child", "purl": "pkg:cargo/time@0.1.43" }
     ] },

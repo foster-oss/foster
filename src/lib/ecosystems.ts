@@ -12,6 +12,7 @@ const REGISTRY: Record<Ecosystem, string> = {
   rubygems: "rubygems.org",
   packagist: "packagist.org",
   maven: "repo1.maven.org",
+  nuget: "nuget.org",
 };
 
 /** The subset of the ecosyste.ms package record that Foster relies on. */
@@ -102,6 +103,8 @@ export async function getPackages(ecosystem: Ecosystem, names: string[]): Promis
   }
   return out;
 }
+
+export const nugetIndex = (name: string) => `https://api.nuget.org/v3-flatcontainer/${encodeURIComponent(name.toLowerCase())}/index.json`;
 
 /** Where Maven Central keeps a "group:artifact". */
 export const mavenCentral = (name: string) => {

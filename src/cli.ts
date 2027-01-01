@@ -59,7 +59,7 @@ Options:
   --force                Replace existing overrides for the same package (fix)
   --strict               guard: exit 1 on ask too (default: ask exits 10)
   -q, --quiet            guard: print nothing when the install is allowed
-  --ecosystem <name>     Ecosystem for check: npm, pypi, cargo, go, rubygems, packagist, maven (default: npm)
+  --ecosystem <name>     Ecosystem for check: ${ECOSYSTEMS.join(", ")} (default: npm)
   -v, --version          Print version
   -h, --help             Show this help
 

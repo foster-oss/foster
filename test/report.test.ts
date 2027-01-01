@@ -106,6 +106,36 @@ describe("direct and transitive in reports", () => {
     expect(formatText(result, false, true)).toContain("tiny@1.0.0 (transitive, via astro, vite, a +1 more)");
   });
 
+  it("does not blame an unrelated NuGet package for a transitive npm dependency", () => {
+    const parent = { ...result.findings[0]!, dependency: { ...dep("request", true), ecosystem: "nuget" as const, source: "packages.lock.json" } };
+    const mixed = { ...result, findings: [parent, result.findings[1]!] };
+    expect(formatText(mixed)).toContain("transitive, via request");
+    expect(formatMarkdown(mixed)).toContain("upgrade to 2.5.6");
+  });
+
+  it("groups fixes only when the parents and the advice match", () => {
+    const parents = (["npm", "nuget"] as const).map((ecosystem) => ({
+      ...result.findings[0]!,
+      dependency: { ...dep("request", true), ecosystem, source: "bom.json" },
+    }));
+    const child = (name: string, ecosystem: "npm" | "nuget", parent: string) => ({
+      ...result.findings[1]!,
+      dependency: { ...dep(name, false, ["request"]), ecosystem, source: "bom.json", viaKeys: [parent] },
+    });
+    const fixes = [
+      child("a", "npm", "npm:request"),
+      child("b", "npm", "npm:request"),
+      child("c", "nuget", "nuget:request"),
+      child("d", "nuget", "npm:request"),
+    ];
+    for (const order of [fixes, [...fixes].reverse()]) {
+      const text = formatText({ ...result, findings: [...parents, ...order] });
+      expect(text).toContain("replace npm:request, or force the fixes with an npm override");
+      expect(text).toContain("replace nuget:request, or force the fix with pinning");
+      expect(text).toContain("replace npm:request, or force the fix with pinning");
+    }
+  });
+
   it("says when a fix is stuck behind an unmaintained direct dependency", () => {
     const text = formatText(result, false, false);
     expect(text).toContain("form-data@1.0.0 [CRITICAL] (transitive, via unmaintained request)");

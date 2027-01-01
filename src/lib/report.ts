@@ -1,3 +1,4 @@
+import { viaKey } from "./data.js";
 import { shortRef } from "./ignore.js";
 import { fundingLabel } from "./fund.js";
 import { readFileSync } from "node:fs";
@@ -62,10 +63,13 @@ const nameList = (list: Finding[], max = 6) => list.slice(0, max).map((f) => f.d
  */
 export function stuckBehind(f: Finding, findings: Finding[]): string[] | null {
   if (f.dependency.direct || !f.dependency.via?.length || f.kind === "orphaned" || f.kind === "patch-available" || f.kind === "malicious") return null;
-  const unmaintained = new Set(
-    findings.filter((x) => x.dependency.direct && (x.status === "dead" || x.status === "dormant")).map((x) => x.dependency.name),
-  );
-  return f.dependency.via.every((v) => unmaintained.has(v)) ? f.dependency.via : null;
+  const unmaintained = new Set<string>();
+  for (const x of findings) {
+    if (!x.dependency.direct || (x.status !== "dead" && x.status !== "dormant")) continue;
+    const key = viaKey(f.dependency, x.dependency);
+    if (key) unmaintained.add(key);
+  }
+  return (f.dependency.viaKeys ?? f.dependency.via).every((v) => unmaintained.has(v)) ? f.dependency.via : null;
 }
 
 /** What the project's .foster.json left out: always reported, because a pull request can add to that file. */
@@ -109,13 +113,20 @@ export function formatText(result: ScanResult, color = false, showAll = false): 
   }
   const quiet = result.findings.filter((f) => f.kind === "orphaned");
   const shown = showAll ? result.findings : result.findings.filter((f) => f.kind !== "orphaned");
-  const stuckGroups = new Map<string, Finding[]>();
+  const stuckGroups = new Map<string, { parents: string[]; npmOverride: boolean; count: number }>();
   for (const f of shown) {
     const tagColor = f.kind === "malicious" ? 41 : f.kind === "patch-available" ? 36 : f.kind === "orphaned-vulnerable" ? 31 : f.kind === "unpatched-vulnerable" ? 33 : 90;
     const tag = c(tagColor, KIND_LABEL[f.kind].padEnd(14));
     const sev = f.severity === "UNKNOWN" ? "" : ` [${f.severity}]`;
     const stuck = stuckBehind(f, result.findings);
-    if (stuck) stuckGroups.set(stuck.join(", "), [...(stuckGroups.get(stuck.join(", ")) ?? []), f]);
+    if (stuck) {
+      const parents = f.dependency.viaKeys ?? stuck;
+      const npmOverride = f.dependency.ecosystem === "npm";
+      const key = JSON.stringify([parents, npmOverride]);
+      const group = stuckGroups.get(key);
+      if (group) group.count++;
+      else stuckGroups.set(key, { parents, npmOverride, count: 1 });
+    }
     const note = f.dependency.direct ? "" : ` (${relationNote(f.dependency).replace(/^transitive, via /, stuck ? "transitive, via unmaintained " : "$&")})`;
     lines.push(`${tag} ${f.dependency.name}@${f.dependency.version}${sev}${c(90, note)}`);
     // "Upgrade normally" does not hold when the only parent will never update (see the line under the list)
@@ -125,15 +136,15 @@ export function formatText(result: ScanResult, color = false, showAll = false): 
     if (f.funding?.length) lines.push(c(35, `               fund: ${f.funding.slice(0, 2).map((u) => `${fundingLabel(u)} (${u})`).join(", ")}`));
     if (f.alternatives) lines.push(c(32, `               consider: ${describeAlternatives(f.alternatives)}`));
   }
-  // One line per unmaintained direct dependency that holds fixes back, instead of one per finding.
+  // One line per set of parents and remedy, instead of one per finding.
   const stuckLines: string[] = [];
-  for (const [parents, group] of stuckGroups) {
-    const many = parents.includes(",");
-    const force = group[0]!.dependency.ecosystem === "npm" ? "an npm override" : "pinning the fixed versions in your own manifest";
+  for (const { parents, npmOverride, count } of stuckGroups.values()) {
+    const names = parents.join(", ");
+    const force = npmOverride ? "an npm override" : "pinning the fixed versions in your own manifest";
     stuckLines.push(
       c(
         33,
-        `${group.length} vulnerable package${group.length > 1 ? "s come" : " comes"} in only through ${parents}, which nobody maintains, so ${many ? "they" : "it"} will not move to the fixed version${group.length > 1 ? "s" : ""}: replace ${parents}, or force the fix${group.length > 1 ? "es" : ""} with ${force}.`,
+        `${count} vulnerable package${count > 1 ? "s come" : " comes"} in only through ${names}, which nobody maintains, so ${parents.length > 1 ? "they" : "it"} will not move to the fixed version${count > 1 ? "s" : ""}: replace ${names}, or force the fix${count > 1 ? "es" : ""} with ${force}.`,
       ),
     );
   }

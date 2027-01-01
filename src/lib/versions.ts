@@ -25,6 +25,14 @@ function parse(version: string): Parsed | null {
   return { release, phase: 0, phaseNumber: 0 };
 }
 
+/** NuGet's normalized version for registry lookups: three numbers plus a nonzero revision, no build metadata. */
+export function nugetVersion(version: string): string {
+  const match = /^(\d+(?:\.\d+){0,3})(-[\w.-]+)?(?:\+[\w.-]+)?$/.exec(version);
+  if (!match) return version;
+  const [major, minor = 0, patch = 0, revision] = match[1]!.split(".").map(Number);
+  return [major, minor, patch, ...(revision ? [revision] : [])].join(".") + (match[2] ?? "").toLowerCase();
+}
+
 /**
  * Compare two versions. Uses semver when both parse; otherwise understands release numbers and
  * pre/post-release tags (PEP 440 "2.0.0rc1" < "2.0.0" < "2.0.0.post1", RubyGems "7.1.0.rc1" < "7.1.0").
@@ -32,6 +40,16 @@ function parse(version: string): Parsed | null {
  */
 export function compareVersions(a: string, b: string, ecosystem?: Ecosystem): number {
   if (ecosystem === "maven") return compareMavenItems(parseMaven(a), parseMaven(b));
+  if (ecosystem === "nuget") {
+    a = nugetVersion(a);
+    b = nugetVersion(b);
+    // Compare all four numbers first, then let semver order the prerelease labels.
+    const release = (v: string) => v.split("-", 1)[0]!.split(".").map(Number);
+    const order = compareArrays(release(a), release(b));
+    if (order) return order;
+    a = a.replace(/^([0-9]+\.\d+\.\d+)\.\d+/, "$1");
+    b = b.replace(/^([0-9]+\.\d+\.\d+)\.\d+/, "$1");
+  }
   if (semver.valid(a) && semver.valid(b)) return semver.compare(a, b);
   const pa = parse(a);
   const pb = parse(b);

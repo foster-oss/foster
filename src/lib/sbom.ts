@@ -1,6 +1,7 @@
-import { type DepGraph, introducedBy, nodeKey } from "./graph.js";
+import { depKey } from "./data.js";
+import { type DepGraph, introducedBy, nodeName } from "./graph.js";
 import { readText } from "./lockfile.js";
-import { isRange, normalizePyName } from "./osv.js";
+import { isRange, normalizePyName, plainText } from "./osv.js";
 import type { Dependency, Ecosystem } from "./types.js";
 
 /**
@@ -17,12 +18,13 @@ const PURL_TYPE: Record<string, Ecosystem> = {
   gem: "rubygems",
   composer: "packagist",
   maven: "maven",
+  nuget: "nuget",
 };
 
 export interface SbomRead {
   format: "cyclonedx" | "spdx";
   dependencies: Dependency[];
-  /** purl types Foster does not cover yet (e.g. nuget), with counts. */
+  /** purl types Foster does not cover yet (e.g. hex), with counts. */
   skipped: Record<string, number>;
   /**
    * Packages of a covered type that the SBOM lists without an exact version, with counts: GitHub's does for most Java
@@ -102,7 +104,8 @@ export function readSbom(path: string): SbomRead {
   const dependencies: Dependency[] = [];
   const skipped: Record<string, number> = {};
   const unversioned: Record<string, number> = {};
-  const seen = new Set<string>();
+  // Keep the first spelling of each package for "via", even when another component uses a different case.
+  const names = new Map<string, string>();
   for (const purl of purls) {
     const p = parsePurl(purl);
     if (!p) {
@@ -110,7 +113,7 @@ export function readSbom(path: string): SbomRead {
       continue;
     }
     const ecosystem = PURL_TYPE[p.type];
-    if (!p.version || (ecosystem && isRange(p.version))) {
+    if (!p.version || (ecosystem && isRange(p.version, ecosystem))) {
       if (ecosystem) unversioned[ecosystem] = (unversioned[ecosystem] ?? 0) + 1;
       continue;
     }
@@ -119,23 +122,26 @@ export function readSbom(path: string): SbomRead {
       continue;
     }
     const name = ecosystem === "pypi" ? normalizePyName(p.name) : p.name;
-    const key = `${ecosystem}:${name}@${p.version}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
+    const key = depKey({ ecosystem, name, version: p.version });
+    if (names.has(key)) continue;
+    names.set(key, name);
     dependencies.push({ ecosystem, name, version: p.version, direct: true, source: path.replace(/^.*[\\/]/, "") });
   }
-  markDirect(dependencies, purlOf, dependsOn, top);
+  markDirect(dependencies, purlOf, dependsOn, top, names);
   return { format, dependencies, skipped, unversioned };
 }
 
 /** With a dependency graph and a known root, mark only the root's own dependencies as direct and name the rest's "via". */
-function markDirect(deps: Dependency[], purlOf: Map<string, string>, dependsOn: [string, string][], top: Set<string>): void {
+function markDirect(deps: Dependency[], purlOf: Map<string, string>, dependsOn: [string, string][], top: Set<string>, names: Map<string, string>): void {
   if (top.size === 0 || dependsOn.length === 0) return; // no graph: everything stays direct, as before
   const keyOfId = (id: string): string | undefined => {
     const p = parsePurl(purlOf.get(id) ?? "");
     const ecosystem = p && PURL_TYPE[p.type];
     if (!p?.version || !ecosystem) return undefined;
-    return nodeKey(ecosystem === "pypi" ? normalizePyName(p.name) : p.name, p.version);
+    const key = depKey({ ecosystem, name: p.name, version: p.version });
+    // A package listed with a version range can still bring in an exact version.
+    if (!names.has(key)) names.set(key, ecosystem === "pypi" ? normalizePyName(p.name) : p.name);
+    return key;
   };
   // A multi-module Java build: the root depends on its own modules (same group and version), and only they on libraries.
   const module = (id: string) => /^pkg:maven\/([^/]+)\/[^@]+@([^?#]+)/.exec(purlOf.get(id) ?? "");
@@ -163,12 +169,27 @@ function markDirect(deps: Dependency[], purlOf: Map<string, string>, dependsOn: 
     }
   }
   if (graph.roots!.size === 0) return;
+  // Keep one display name per parent, but check every version's spelling for collisions.
+  const parents = new Map<string, string>();
+  const keysByName = new Map<string, Set<string>>();
+  for (const [root, name] of names) {
+    if (!graph.roots!.has(root)) continue;
+    const key = nodeName(root);
+    if (!parents.has(key)) parents.set(key, name);
+    let keys = keysByName.get(name);
+    if (!keys) keysByName.set(name, (keys = new Set()));
+    keys.add(key);
+  }
   const via = introducedBy(graph, graph.roots!);
   for (const id of modules) if (keyOfId(id)) graph.roots!.add(keyOfId(id)!);
   for (const d of deps) {
-    const key = nodeKey(d.name, d.version);
+    const key = depKey(d);
     d.direct = graph.roots!.has(key);
     const by = d.direct ? undefined : via.get(key);
-    if (by?.size) d.via = [...by].sort();
+    if (by?.size) {
+      const keys = [...by];
+      d.via = [...new Set(keys.map((k) => parents.get(k)!))].sort();
+      if (d.via.some((name) => keysByName.get(name)!.size > 1)) d.viaKeys = keys.filter((k) => plainText(parents.get(k)!, 512)).sort();
+    }
   }
 }

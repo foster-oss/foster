@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { mavenCentral } from "./ecosystems.js";
+import { mavenCentral, nugetIndex } from "./ecosystems.js";
 import { fetchJson, HttpError, userAgent } from "./http.js";
 import type { Ecosystem } from "./types.js";
 
@@ -304,6 +304,7 @@ export async function existsOnRegistry(ecosystem: Ecosystem, name: string): Prom
     rubygems: `https://rubygems.org/api/v1/gems/${enc(name)}.json`,
     packagist: `https://repo.packagist.org/p2/${name.toLowerCase()}.json`,
     maven: `${mavenCentral(name)}/maven-metadata.xml`,
+    nuget: nugetIndex(name),
   };
   try {
     if (ecosystem === "go" || ecosystem === "maven") {

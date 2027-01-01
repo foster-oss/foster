@@ -11,6 +11,7 @@ export const OSV_ECOSYSTEM: Record<Ecosystem, string> = {
   rubygems: "RubyGems",
   packagist: "Packagist",
   maven: "Maven",
+  nuget: "NuGet",
 };
 
 interface OsvBatchResponse {
@@ -62,13 +63,17 @@ export interface VulnForDependency {
 export const plainText = (s: string, maxBytes: number): boolean => Buffer.byteLength(s) <= maxBytes && /^[^\s`"'\\|<>[\]\p{Cc}\p{Cf}\p{Cs}]+$/u.test(s);
 
 /** "^7.0.2", "~> 1.0", "4.x": which version that installs is not known. */
-export const isRange = (version: string): boolean => /[\^~<>=*,\s]|(^|\.)x(\.|$)/i.test(version);
+export function isRange(version: string, ecosystem: Ecosystem): boolean {
+  // In NuGet, "x" in a prerelease label or build metadata is literal.
+  const release = ecosystem === "nuget" ? version.split(/[-+]/, 1)[0]! : version;
+  return /[\^~<>=*,\s]/.test(version) || /(^|\.)x(\.|$)/i.test(release);
+}
 
 /**
  * Can OSV be asked about this package? A lockfile in a pull request can hold anything, and one entry that OSV refuses
  * (a name over 1,500 bytes) makes it refuse the whole request, and with it the check of every other package.
  */
-export const askable = (d: Dependency): boolean => plainText(d.name, 512) && plainText(d.version, 256) && (d.external || !isRange(d.version));
+export const askable = (d: Dependency): boolean => plainText(d.name, 512) && plainText(d.version, 256) && (d.external || !isRange(d.version, d.ecosystem));
 
 /** Answers already fetched in this process, per "ecosystem:name@version". */
 const batchCache = new Map<string, string[]>();
@@ -425,6 +430,7 @@ export function newerReleaseEscapes(v: VulnForDependency, latest: string | null 
 function sameName(name: string | undefined, dep: Dependency): boolean {
   if (!name) return false;
   if (dep.ecosystem === "pypi") return normalizePyName(name) === normalizePyName(dep.name);
+  if (dep.ecosystem === "nuget") return name.toLowerCase() === dep.name.toLowerCase();
   return name === dep.name;
 }
 

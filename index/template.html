@@ -70,7 +70,7 @@
   <header>
     <div class="kicker"><img src="logo.svg" alt="" width="28" height="28" style="vertical-align:middle;margin-right:10px;border-radius:7px">Foster · The Orphan Index</div>
     <h1>The software everyone depends on, that nobody maintains.</h1>
-    <p class="lede">We checked the most depended-on open source packages in seven ecosystems (npm, PyPI, Cargo, Go, RubyGems, Packagist and Maven) and asked a simple question:
+    <p class="lede">We checked the most depended-on open source packages in eight ecosystems (npm, PyPI, Cargo, Go, RubyGems, Packagist, Maven and NuGet) and asked a simple question:
       is anyone still looking after them? This index updates weekly from public data.</p>
   </header>
 
@@ -154,7 +154,7 @@ npx foster-oss check ip@2.0.1</pre>
     <p class="muted" id="count"></p>
     <div class="controls">
       <input id="q" type="search" placeholder="Search a package…" aria-label="Search packages">
-      <select id="eco" aria-label="Ecosystem"><option value="">All ecosystems</option><option value="npm">npm</option><option value="pypi">PyPI</option><option value="cargo">Cargo (Rust)</option><option value="go">Go</option><option value="rubygems">RubyGems</option><option value="packagist">Packagist (PHP)</option><option value="maven">Maven (Java)</option></select>
+      <select id="eco" aria-label="Ecosystem"><option value="">All ecosystems</option><option value="npm">npm</option><option value="pypi">PyPI</option><option value="cargo">Cargo (Rust)</option><option value="go">Go</option><option value="rubygems">RubyGems</option><option value="packagist">Packagist (PHP)</option><option value="maven">Maven (Java)</option><option value="nuget">NuGet (.NET)</option></select>
       <select id="status" aria-label="Status">
         <option value="unmaintained">Dead + dormant</option><option value="dead">Dead</option><option value="dormant">Dormant</option>
         <option value="vuln">Has advisory with no fix</option><option value="unknown">Unknown</option><option value="active">Active</option><option value="">Everything</option>
@@ -213,7 +213,7 @@ function renderStats(s) {
     document.getElementById("fundtable").innerHTML = "<thead><tr><th>Package</th><th>Status</th><th class=num>Dependent repos</th><th>Support the maintainers</th></tr></thead><tbody>" +
       s.fundable.slice(0, 20).map((f) => `<tr><td>${esc(f.name)} <span class="muted">${esc(f.ecosystem)}</span></td><td><span class="pill s-${f.status}">${f.status}</span></td><td class=num>${fmt(f.dependentRepos)}</td><td>${f.funding.map((u) => `<a href="${esc(u)}">${esc(label(u))}</a>`).join("<br>")}</td></tr>`).join("") + "</tbody>";
   }
-  const LABEL = { npm: "npm", pypi: "PyPI", cargo: "Cargo (Rust)", go: "Go", rubygems: "RubyGems", packagist: "Packagist (PHP)", maven: "Maven (Java)" };
+  const LABEL = { npm: "npm", pypi: "PyPI", cargo: "Cargo (Rust)", go: "Go", rubygems: "RubyGems", packagist: "Packagist (PHP)", maven: "Maven (Java)", nuget: "NuGet (.NET)" };
   const rows = Object.entries(s.byEcosystem).sort((a, b) => b[1].packages - a[1].packages);
   document.getElementById("byeco").innerHTML = "<thead><tr><th>Ecosystem</th><th class=num>Critical packages</th><th class=num>Dead</th><th class=num>Dormant</th><th class=num>Unmaintained</th></tr></thead><tbody>" +
     rows.map(([k, e]) => `<tr><td>${LABEL[k] || k}</td><td class=num>${e.packages.toLocaleString()}</td><td class=num>${e.dead}</td><td class=num>${e.dormant}</td><td class=num><b>${pct(e.dead + e.dormant, e.packages)}%</b></td></tr>`).join("") + "</tbody>";
@@ -221,7 +221,7 @@ function renderStats(s) {
 if (STATS) renderStats(STATS);
 
 let all = [], sortKey = "priority", sortDir = -1;
-const REGISTRY_URL = { npm: "https://www.npmjs.com/package/", pypi: "https://pypi.org/project/", cargo: "https://crates.io/crates/", go: "https://pkg.go.dev/", rubygems: "https://rubygems.org/gems/", packagist: "https://packagist.org/packages/", maven: "https://central.sonatype.com/artifact/" };
+const REGISTRY_URL = { npm: "https://www.npmjs.com/package/", pypi: "https://pypi.org/project/", cargo: "https://crates.io/crates/", go: "https://pkg.go.dev/", rubygems: "https://rubygems.org/gems/", packagist: "https://packagist.org/packages/", maven: "https://central.sonatype.com/artifact/", nuget: "https://www.nuget.org/packages/" };
 const registryUrl = (r) => (REGISTRY_URL[r.ecosystem] || "") + r.name.replace(":", "/");
 function esc(s) { return String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]); }
 const LIMIT = 300;

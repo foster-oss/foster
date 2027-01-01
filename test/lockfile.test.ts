@@ -89,6 +89,47 @@ describe("lockfile parsing", () => {
     expect(deps.find((d) => d.name === "symfony/http-kernel")?.direct).toBe(true);
   });
 
+  it("reads NuGet's resolved packages, leaving out project references", () => {
+    const dir = fx("nuget");
+    const [lock] = detectLockfiles(dir);
+    expect(lock).toMatchObject({ file: "packages.lock.json", ecosystem: "nuget" });
+    expect(readDependencies(dir, lock!)).toEqual([
+      { ecosystem: "nuget", name: "Newtonsoft.Json.Bson", version: "1.0.2", direct: true, source: "packages.lock.json" },
+      { ecosystem: "nuget", name: "Newtonsoft.Json", version: "12.0.1", direct: false, source: "packages.lock.json" },
+    ]);
+  });
+
+  it("merges NuGet targets by package id and resolved version, direct in any target wins", () => {
+    const dir = fx("nuget");
+    const text = JSON.stringify({ version: 2, dependencies: {
+      "net8.0": { "Lib.A": { type: "CentralTransitive", requested: "[1.0.0, )", resolved: "1.2.0" } },
+      "net9.0": { "lib.a": { type: "Direct", resolved: "1.2.0" } },
+      "net9.0/linux-x64": { "Lib.A": { type: "Transitive", resolved: "2.0.0" } },
+    } });
+    const deps = readDependencies(dir, detectLockfiles(dir)[0]!, text);
+    expect(deps.map((d) => [d.name, d.version, d.direct])).toEqual([["Lib.A", "1.2.0", true], ["Lib.A", "2.0.0", false]]);
+  });
+
+  it("reads NuGet v3 target aliases even when no packages are direct", () => {
+    const dir = fx("nuget");
+    const text = JSON.stringify({ version: 3, "net10.0/win-x64": {
+      framework: "net10.0", dependencies: { Lib: { type: "CentralTransitive", resolved: "1.0.0" } },
+    } });
+    const lock = detectLockfiles(dir)[0]!;
+    expect(readDependencies(dir, lock, text)).toMatchObject([{ name: "Lib", version: "1.0.0", direct: false }]);
+  });
+
+  it("does not guess from requested ranges or lose valid packages to a broken entry", () => {
+    const dir = fx("nuget");
+    const lock = detectLockfiles(dir)[0]!;
+    const text = JSON.stringify({ version: 1, dependencies: { net8: {
+      Bad: null, Unresolved: { type: "Direct", requested: "[1.0, )" }, Good: { type: "Transitive", resolved: "2.0.0" },
+    } } });
+    expect(readDependencies(dir, lock, text)).toMatchObject([{ name: "Good", version: "2.0.0", direct: false }]);
+    expect(() => readDependencies(dir, lock, '{"version":1,"dependencies":[]}')).toThrow();
+    expect(() => readDependencies(dir, lock, '{"version":4,"dependencies":{}}')).toThrow();
+  });
+
   it("finds nothing in a directory without lockfiles", () => {
     expect(detectLockfiles(join(__dirname))).toEqual([]);
   });

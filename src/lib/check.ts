@@ -1,8 +1,9 @@
 import { alternativesFor, type AlternativeSet } from "./replacements.js";
 import { toOrphanRecord } from "./classify.js";
 import { findPatch, indexKey, loadRegistry } from "./data.js";
-import { getPackage, mavenPom } from "./ecosystems.js";
+import { getPackage, mavenPom, nugetIndex } from "./ecosystems.js";
 import { fetchJson, HttpError } from "./http.js";
+import { nugetVersion } from "./versions.js";
 import { malwareReports } from "./osv.js";
 import { analyzeDependencies } from "./scan.js";
 import type { Ecosystem, Finding, OrphanRecord, PatchEntry } from "./types.js";
@@ -108,10 +109,15 @@ export async function versionExists(ecosystem: Ecosystem, name: string, version:
     rubygems: `https://rubygems.org/api/v2/rubygems/${e(name)}/versions/${e(version)}.json`,
     go: `https://proxy.golang.org/${goPath(name)}/@v/${e(version)}.info`,
     maven: mavenPom(name, version),
+    nuget: nugetIndex(name),
   };
   const target = url[ecosystem];
   if (!target || !/^[\w.+-]+$/.test(version)) return target ? false : null;
   try {
+    if (ecosystem === "nuget") {
+      const { versions } = await fetchJson<{ versions: string[] }>(target, wait);
+      return versions.includes(nugetVersion(version));
+    }
     await fetchJson(target, { ...wait, text: true });
     return true;
   } catch (err) {

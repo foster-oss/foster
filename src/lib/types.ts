@@ -1,8 +1,8 @@
 import type { AlternativeSet } from "./replacements.js";
 
-export type Ecosystem = "npm" | "pypi" | "cargo" | "go" | "rubygems" | "packagist" | "maven";
+export type Ecosystem = "npm" | "pypi" | "cargo" | "go" | "rubygems" | "packagist" | "maven" | "nuget";
 
-export const ECOSYSTEMS: readonly Ecosystem[] = ["npm", "pypi", "cargo", "go", "rubygems", "packagist", "maven"] as const;
+export const ECOSYSTEMS: readonly Ecosystem[] = ["npm", "pypi", "cargo", "go", "rubygems", "packagist", "maven", "nuget"] as const;
 
 /** Human-readable names, used in reports and the site. */
 export const ECOSYSTEM_LABEL: Record<Ecosystem, string> = {
@@ -13,6 +13,7 @@ export const ECOSYSTEM_LABEL: Record<Ecosystem, string> = {
   rubygems: "RubyGems",
   packagist: "Packagist",
   maven: "Maven",
+  nuget: "NuGet",
 };
 
 /** A resolved package found in a project's lockfile. */
@@ -27,6 +28,8 @@ export interface Dependency {
    * Present only when the lockfile records the dependency graph.
    */
   via?: string[];
+  /** Ecosystem-qualified parent names when different SBOM roots share a name. */
+  viaKeys?: string[];
   /**
    * Installed from git or from a URL that is not a registry download: the registry's advisories and
    * maintenance status are about another artefact. Only known malware is reported for it.

@@ -15,6 +15,7 @@ import {
   uvLockGraph,
   yarnLockGraph,
 } from "./graph.js";
+import { depKey } from "./data.js";
 import { normalizePyName } from "./osv.js";
 import type { Dependency, Ecosystem } from "./types.js";
 
@@ -33,7 +34,8 @@ export type LockfileKind =
   | "go-mod"
   | "gemfile-lock"
   | "composer-lock"
-  | "gradle-lock";
+  | "gradle-lock"
+  | "nuget-lock";
 
 export interface LockfileInfo {
   file: string;
@@ -60,6 +62,7 @@ const CANDIDATES: LockfileInfo[] = [
   { file: "gradle.lockfile", kind: "gradle-lock", ecosystem: "maven" },
   { file: "buildscript-gradle.lockfile", kind: "gradle-lock", ecosystem: "maven" },
   { file: "settings-gradle.lockfile", kind: "gradle-lock", ecosystem: "maven" },
+  { file: "packages.lock.json", kind: "nuget-lock", ecosystem: "nuget" },
 ];
 
 export function detectLockfiles(dir: string): LockfileInfo[] {
@@ -283,6 +286,8 @@ export function readDependencies(dir: string, lock: LockfileInfo, textOverride?:
     case "gradle-lock":
       pairs = parseGradleLock(text);
       break;
+    case "nuget-lock":
+      return parseNugetLock(text, lock.file);
   }
   const ecosystem = lock.ecosystem;
   // a padded version (" 6.1.1") is installed without its spaces, and npm reads "=6.1.1" as 6.1.1: checked as such
@@ -312,6 +317,29 @@ export function readDependencies(dir: string, lock: LockfileInfo, textOverride?:
       };
     }),
   );
+}
+
+/** NuGet records directness per resolved version, even when a target has no direct packages. */
+function parseNugetLock(text: string, source: string): Dependency[] {
+  const object = (value: unknown) => {
+    if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("expected a NuGet dependency map");
+    return value as Record<string, unknown>;
+  };
+  const { version, ...lock } = object(JSON.parse(text));
+  if (version !== 1 && version !== 2 && version !== 3) throw new Error("unsupported NuGet lock file version");
+  // v3 puts target aliases (including any runtime identifier) at the top level.
+  const targets = version === 3 ? lock : object(lock.dependencies);
+  const deps: Dependency[] = [];
+  for (const target of Object.values(targets)) {
+    const packages = version === 3 ? object(target).dependencies : target;
+    for (const [name, entry] of Object.entries(object(packages))) {
+      if (!entry || typeof entry !== "object") continue;
+      const { type, resolved } = entry as { type?: string; resolved?: unknown };
+      if (type === "Project" || typeof resolved !== "string" || !resolved.trim()) continue;
+      deps.push({ ecosystem: "nuget", name: name.trim(), version: resolved.trim(), direct: type === "Direct", source });
+    }
+  }
+  return dedupe(deps);
 }
 
 /** Gradle's lockfiles: "group:artifact:version=configurations" per line. */
@@ -643,7 +671,7 @@ export function mergeInto(prev: Dependency, d: Dependency): void {
 function dedupe(deps: Dependency[]): Dependency[] {
   const map = new Map<string, Dependency>();
   for (const d of deps) {
-    const key = `${d.ecosystem}:${d.name}@${d.version}`;
+    const key = depKey(d);
     const prev = map.get(key);
     if (!prev) map.set(key, d);
     else mergeInto(prev, d);

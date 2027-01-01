@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import semver from "semver";
 import { fetchJson } from "./http.js";
 import { normalizePyName } from "./osv.js";
+import { nugetVersion } from "./versions.js";
 import type { Dependency, Ecosystem, OrphanRecord, PatchEntry } from "./types.js";
 
 /** Where the public copies live once the repository is published. Overridable for forks and tests. */
@@ -98,7 +99,18 @@ export async function loadOrphanIndex(opts: LoadOptions = {}, warnings: string[]
 }
 
 export function indexKey(ecosystem: Ecosystem, name: string): string {
-  return `${ecosystem}:${ecosystem === "pypi" ? normalizePyName(name) : name}`;
+  return `${ecosystem}:${ecosystem === "pypi" ? normalizePyName(name) : ecosystem === "nuget" ? name.toLowerCase() : name}`;
+}
+
+export function depKey(d: Pick<Dependency, "ecosystem" | "name" | "version">): string {
+  return `${indexKey(d.ecosystem, d.name)}@${d.ecosystem === "nuget" ? nugetVersion(d.version) : d.version}`;
+}
+
+/** A parent from a different ecosystem can only be linked in the same SBOM. */
+export function viaKey(child: Dependency, parent: Dependency): string | undefined {
+  if (child.ecosystem !== parent.ecosystem && child.source !== parent.source) return;
+  const key = child.viaKeys ? indexKey(parent.ecosystem, parent.name) : parent.name;
+  if ((child.viaKeys ?? child.via)?.includes(key)) return key;
 }
 
 export function indexByName(file: OrphanIndexFile): Map<string, OrphanRecord> {

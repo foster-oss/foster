@@ -131,6 +131,7 @@ const ADVISORY_ECOSYSTEM: Record<Ecosystem, string[]> = {
   rubygems: ["rubygems", "gem"],
   packagist: ["packagist", "composer"],
   maven: ["maven"],
+  nuget: ["nuget"],
 };
 
 /** Same pattern as MALWARE_TITLE in osv.ts; duplicated to keep this module free of network code. */
@@ -153,7 +154,7 @@ export function unpatchedAdvisories(pkg: RawPackage, ecosystem: Ecosystem): Advi
     if ((adv.classification ?? "").toUpperCase() === "MALWARE") continue;
     if (MALWARE_TITLE.test(adv.title ?? "")) continue;
     for (const p of adv.packages ?? []) {
-      if (p.package_name !== pkg.name) continue;
+      if (ecosystem === "nuget" ? p.package_name?.toLowerCase() !== pkg.name.toLowerCase() : p.package_name !== pkg.name) continue;
       if (p.ecosystem && !ADVISORY_ECOSYSTEM[ecosystem].includes(p.ecosystem.toLowerCase())) continue;
       for (const v of p.versions ?? []) {
         // Java advisories can name a fix that only came out under another name (log4j:log4j "2.0", newest 1.2.17).

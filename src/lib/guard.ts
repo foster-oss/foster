@@ -1837,7 +1837,7 @@ export async function goModuleOf(path: string, exists: (e: Ecosystem, n: string)
   return path;
 }
 
-const REGISTRY_NAME: Record<Ecosystem, string> = { npm: "npm registry", pypi: "PyPI", cargo: "crates.io", rubygems: "rubygems.org", packagist: "Packagist", go: "Go module proxy", maven: "Maven Central" };
+const REGISTRY_NAME: Record<Ecosystem, string> = { npm: "npm registry", pypi: "PyPI", cargo: "crates.io", rubygems: "rubygems.org", packagist: "Packagist", go: "Go module proxy", maven: "Maven Central", nuget: "nuget.org" };
 
 /**
  * One question per server an install would fetch from that is neither public nor the person's own: the

@@ -3,7 +3,7 @@ import { existsSync, readdirSync, statSync, type Dirent } from "node:fs";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { readSbom } from "./sbom.js";
 import { maxSeverity, toOrphanRecord } from "./classify.js";
-import { findPatch, indexByName, indexKey, loadOrphanIndex, loadRegistry, notInIndex, type PatchRegistry } from "./data.js";
+import { depKey, findPatch, indexByName, indexKey, loadOrphanIndex, loadRegistry, notInIndex, viaKey, type PatchRegistry } from "./data.js";
 import { getPackage, mavenReleases, onMavenCentral } from "./ecosystems.js";
 import { mapLimit } from "./http.js";
 import { findIgnoreRule, loadIgnoreRules, type IgnoreRule } from "./ignore.js";
@@ -223,7 +223,7 @@ export async function scanProject(dirInput: string, opts: ScanOptions = {}): Pro
   }
   if (lockfiles.length === 0) {
     warnings.push(
-      `no supported lockfile found${opts.recursive ? " in this folder or its subfolders" : " (use --recursive for monorepos)"}: package-lock.json, pnpm-lock.yaml, yarn.lock, bun.lock, uv.lock, poetry.lock, Pipfile.lock, requirements.txt, Cargo.lock, go.mod, Gemfile.lock, composer.lock, gradle.lockfile`,
+      `no supported lockfile found${opts.recursive ? " in this folder or its subfolders" : " (use --recursive for monorepos)"}: package-lock.json, pnpm-lock.yaml, yarn.lock, bun.lock, uv.lock, poetry.lock, Pipfile.lock, requirements.txt, Cargo.lock, go.mod, Gemfile.lock, composer.lock, gradle.lockfile, packages.lock.json`,
     );
   }
   const java = uncheckedJava(folders, opts.since);
@@ -245,7 +245,7 @@ export async function scanProject(dirInput: string, opts: ScanOptions = {}): Pro
   // The same package version used by several sub-projects is reported once (first lockfile wins).
   const merged = new Map<string, Dependency>();
   for (const d of all) {
-    const key = `${d.ecosystem}:${d.name}@${d.version}`;
+    const key = depKey(d);
     const prev = merged.get(key);
     if (!prev) merged.set(key, { ...d });
     else mergeInto(prev, d); // direct in any sub-project counts
@@ -281,10 +281,6 @@ function sameText(before: string, path: string): boolean {
 
 /** The message of a parser, which can quote the file: one line, without control characters. */
 const plainMessage = (err: unknown) => (err as Error).message.replace(/[\p{Cc}\s]+/gu, " ").slice(0, 160);
-
-function depKey(d: Dependency): string {
-  return `${d.ecosystem}:${d.name}@${d.version}`;
-}
 
 /**
  * The lockfile's content at a git ref: text, null when the file did not exist then (everything is new),
@@ -488,7 +484,7 @@ export async function analyzeDependencies(listed: Dependency[], opts: ScanOption
     }
   }
   // Looked up only because of an ignored advisory: worth a finding of its own when other advice builds on it.
-  const needed = (f: Finding) => index.has(indexKey(f.dependency.ecosystem, f.dependency.name)) || findings.some((o) => o.dependency.via?.includes(f.dependency.name));
+  const needed = (f: Finding) => index.has(indexKey(f.dependency.ecosystem, f.dependency.name)) || findings.some((o) => viaKey(o.dependency, f.dependency));
   return sortFindings(findings.filter((f) => f.kind !== "orphaned" || needed(f)));
 }
 

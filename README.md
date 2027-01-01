@@ -15,7 +15,7 @@ Then find the dependencies nobody maintains anymore, and the fixes that exist fo
 
 Foster checks every package a command would install *before* it runs, and scans the dependencies you
 already have. Open source, no account or API key, six ecosystems: npm, PyPI, Cargo, Go, RubyGems and
-Packagist. Scans cover a seventh, Maven (Java).
+Packagist. Scans also cover Maven (Java) and NuGet (.NET).
 
 **Works in the coding agent you already use.** One [Agent Skill](https://agentskills.io) teaches Claude Code,
 Codex, Cursor, Gemini CLI, GitHub Copilot, OpenCode, Hermes, Windsurf and 20+ other agents to check every
@@ -335,7 +335,7 @@ Orphan Index ─────► foster-oss scan ─────► patch registr
 
 ### CLI
 
-Node 20+. Reads lockfiles from seven ecosystems:
+Node 20+. Reads lockfiles from eight ecosystems:
 
 | Ecosystem | Files |
 |---|---|
@@ -346,6 +346,10 @@ Node 20+. Reads lockfiles from seven ecosystems:
 | RubyGems | `Gemfile.lock` |
 | Packagist | `composer.lock` |
 | Maven (Java) | `gradle.lockfile`, and SBOMs (below) |
+| NuGet (.NET) | `packages.lock.json` (generate with `dotnet restore --use-lock-file`) |
+
+For .NET, Foster checks the resolved packages across all target frameworks and runtimes. If several projects
+have lock files, use `foster-oss scan --recursive`. `guard` does not check `dotnet` commands.
 
 **Java projects without a `gradle.lockfile`** need one extra step. A `pom.xml` or `build.gradle` does not list the
 versions that end up installed, so Foster does not guess from it. Let Maven write them down, then scan that:
@@ -369,7 +373,7 @@ package brought in another, so every package in it counts as direct.
 | `foster-oss scan --sbom <file>` | Same, from a CycloneDX or SPDX JSON SBOM (any tool that emits one) |
 | `foster-oss fund [dir]` | At-risk dependencies you rely on, ranked, with their maintainers' sponsorship links (GitHub Sponsors, Open Collective, Tidelift, …), the few people who cover most of them, and where to help when there is no link |
 | `foster-oss fix [dir]` | Point dependencies at published drop-in patches. `--dry-run`, `--force` |
-| `foster-oss check <name[@version]>` | Maintenance status, reach, unfixed advisories, patches and replacements for one package. Exits 1 when the package is known malware, does not exist, or the version does not exist. `--ecosystem pypi\|cargo\|go\|rubygems\|packagist\|maven` |
+| `foster-oss check <name[@version]>` | Maintenance status, reach, unfixed advisories, patches and replacements for one package. Exits 1 when the package is known malware, does not exist, or the version does not exist. `--ecosystem pypi\|cargo\|go\|rubygems\|packagist\|maven\|nuget` |
 | `foster-oss mcp` | Start the MCP server for AI agents |
 
 What the findings mean:
@@ -488,7 +492,7 @@ public source, the original license kept, and a regression test for each advisor
 
 New here? Pick a [good first issue](https://github.com/foster-oss/foster/labels/good%20first%20issue)
 or something marked [help wanted](https://github.com/foster-oss/foster/labels/help%20wanted):
-NuGet support, translations of the site, replacement suggestions, and more. Start with
+translations of the site, replacement suggestions, and more. Start with
 [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Foster's rules are in [GOVERNANCE.md](GOVERNANCE.md), its stance on AI-written code in
